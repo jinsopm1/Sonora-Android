@@ -65,6 +65,7 @@ jobs:
         run: |
           scripts/mobile android ../core-out
           test -f ../core-out/jniLibs/arm64-v8a/libsonora_core.so
+          mkdir -p ../app/src/main/java/org/sonorahq/sonora/core
           find ../core-out/bindings -type f -name '*.kt' -print -exec cp {} ../app/src/main/java/org/sonorahq/sonora/core/ \;
           test -n "$(find ../app/src/main/java/org/sonorahq/sonora/core -type f -name '*.kt' -print -quit)"
           cp ../core-out/crates.json ../app/src/main/
