@@ -144,6 +144,13 @@ class CoreController(context: Context) : Listener {
         }
     }
 
+    fun togglePlay() {
+        worker.execute {
+            runCatching { engine?.togglePlay() }
+                .onFailure { error = it.message }
+        }
+    }
+
     fun play(track: Track) {
         worker.execute {
             val instance = engine ?: return@execute
