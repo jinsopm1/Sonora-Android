@@ -17,6 +17,10 @@ import uniffi.sonora_core.Queue
 import uniffi.sonora_core.Service
 import uniffi.sonora_core.SearchResults
 import uniffi.sonora_core.SearchSink
+import uniffi.sonora_core.SignInMethod
+import uniffi.sonora_core.SignInPrompt
+import uniffi.sonora_core.SignInPrompts
+import uniffi.sonora_core.SignInRequest
 import uniffi.sonora_core.Track
 import uniffi.sonora_core.SessionNotice
 import uniffi.sonora_core.Sonora
@@ -78,6 +82,29 @@ class CoreController(context: Context) : Listener {
             Log.e(TAG, "No se pudo iniciar Sonora Core", failure)
             error = failure.message ?: failure.javaClass.simpleName
             status = "No se pudo iniciar el motor"
+        }
+    }
+
+    fun connectAnonymous(slug: String) {
+        worker.execute {
+            val instance = engine ?: return@execute
+            status = "Conectando servicio…"
+            runCatching {
+                runBlocking {
+                    instance.signIn(slug, SignInRequest.Anonymous, object : SignInPrompts {
+                        override fun prompt(prompt: SignInPrompt) {
+                            Log.i(TAG, "El proveedor solicitó un paso adicional: $prompt")
+                        }
+                    })
+                }
+            }.onSuccess {
+                refreshAccounts()
+                status = "Cuenta invitada conectada"
+            }.onFailure {
+                Log.w(TAG, "No se pudo conectar $slug", it)
+                error = it.message
+                status = "No se pudo conectar el servicio"
+            }
         }
     }
 
