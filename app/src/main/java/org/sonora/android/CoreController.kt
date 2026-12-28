@@ -97,7 +97,7 @@ class CoreController(context: Context) : Listener {
         this.playback = playback
     }
 
-    override fun progress(positionMs: Long, durationMs: Long) {
+    override fun progress(positionMs: ULong, durationMs: ULong) {
         // Playback snapshots carry the full state; progress-only updates are intentionally light.
     }
 
