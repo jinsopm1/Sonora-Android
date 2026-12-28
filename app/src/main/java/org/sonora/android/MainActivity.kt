@@ -134,6 +134,28 @@ private fun HomeScreen(controller: CoreController?) {
         }
     }
 
+    controller?.playback?.track?.let { track ->
+        Card(
+            colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(15.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("REPRODUCIENDO", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(track.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(track.artists, color = Muted, fontSize = 12.sp, maxLines = 1)
+                }
+                Button(onClick = { controller.togglePlay() }) {
+                    Text("Pausa")
+                }
+            }
+        }
+    }
+
     Text("SERVICIOS DISPONIBLES", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
     if (controller == null || controller.services.isEmpty()) {
         Text("Cargando catálogo de servicios…", color = Muted, fontSize = 13.sp)
