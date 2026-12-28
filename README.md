@@ -1,30 +1,38 @@
 # Sonora Android
 
-Android application port workspace for [Sonora](https://github.com/sonorahq/sonora).
+Cliente Android no oficial para [Sonora](https://github.com/sonorahq/sonora), enlazado al motor compartido oficial [sonorahq/sonora-core](https://github.com/sonorahq/sonora-core).
 
-## Status
+## Estado
 
-**Foundation stage — not a playable build yet.** This repository is being prepared as a native Android client. The official shared engine lives in [sonorahq/sonora-core](https://github.com/sonorahq/sonora-core), in particular `crates/mobile`; the Android client must link the matching published UniFFI/Kotlin bindings and native libraries. A UI shell alone is not a substitute for that engine.
+La aplicación ya tiene una interfaz Android nativa con navegación, identidad visual propia, puente JNI y un controlador para inicializar Sonora Core. El flujo de compilación construye el motor Rust para Android y genera los bindings Kotlin con UniFFI en lugar de usar un reproductor sustituto.
 
-## Build
+Funciones conectadas en esta etapa:
+- Inicialización del motor oficial y restauración de sesiones guardadas.
+- Catálogo de servicios y métodos de acceso.
+- Inicio de sesión anónimo cuando el proveedor lo permite (por ejemplo, YouTube Music).
+- Búsqueda de canciones en la cuenta disponible y envío de pistas al motor de reproducción.
+- Pantallas Inicio, Buscar, Biblioteca y Ajustes.
 
-Requirements: JDK 17 and Android SDK (API 35).
+La conexión de cuentas que requieren OAuth, cookies, credenciales o selección de perfiles todavía necesita su interfaz completa. También faltan las pruebas de reproducción sostenida, controles multimedia del sistema, notificaciones y pruebas en dispositivos reales. No considerar esta versión una versión estable.
 
-```bash
-./gradlew assembleDebug
-```
+## Construcción
 
-The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`.
+La compilación de GitHub Actions prepara:
+- JDK 17 y Gradle 8.9.
+- Android SDK API 35 y NDK.
+- Rust estable con destino `aarch64-linux-android`.
+- La biblioteca nativa `libsonora_core.so` y bindings Kotlin desde la revisión fijada del core.
 
-## Planned integration
+El artefacto de depuración, cuando la compilación termine correctamente, se publica como `sonora-android-debug` en la pestaña Actions del repositorio.
 
-1. Pin a published `sonora-core` mobile package revision.
-2. Add the generated Kotlin bindings and Android native libraries for supported ABIs.
-3. Implement account/provider setup, library, search, queue and playback against the UniFFI API.
-4. Add device playback/session tests before calling a release playable.
+## Compatibilidad actual
 
-## Licensing
+- ABI: ARM64 (`arm64-v8a`).
+- Android mínimo: API 26 (Android 8.0).
+- La aplicación no añade suscripciones ni cobra por sí misma. Cada servicio musical conserva sus propios requisitos, restricciones regionales y planes.
 
-Sonora is GPL-3.0-or-later. This port must preserve upstream notices, include the applicable GPL license and provide corresponding source for distributed binaries. See [COPYING](https://github.com/sonorahq/sonora-core/blob/main/COPYING) and upstream repositories for their notices and third-party licenses.
+## Licencia
 
-This project is unofficial and is not affiliated with music services or the Sonora maintainers.
+Sonora está bajo GPL-3.0-or-later. Esta adaptación conserva la licencia y debe distribuir su código fuente correspondiente junto con cualquier binario distribuido. Consulte [COPYING](COPYING) y las licencias de terceros generadas durante la compilación.
+
+Este proyecto es no oficial y no está afiliado a los proveedores musicales ni a los mantenedores de Sonora.
