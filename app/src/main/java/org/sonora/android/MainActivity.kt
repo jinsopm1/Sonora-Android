@@ -93,7 +93,7 @@ private fun SonoraApp(controller: CoreController?) {
 
                 when (selectedTab) {
                     0 -> HomeScreen(controller)
-                    1 -> InfoScreen("Buscar música", "La búsqueda se conectará a los proveedores cuando se complete la capa de interacción de la aplicación.")
+                    1 -> SearchScreen(controller)
                     2 -> LibraryScreen(controller)
                     else -> SettingsScreen(controller)
                 }
