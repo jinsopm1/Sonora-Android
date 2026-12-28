@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.runBlocking
 import org.sonorahq.sonora.model.NativeHost
 import uniffi.sonora_core.Account
+import uniffi.sonora_core.AccountChoice
 import uniffi.sonora_core.Listener
 import uniffi.sonora_core.Playback
 import uniffi.sonora_core.PlayerNotice
@@ -30,7 +31,7 @@ import java.util.concurrent.Executors
 
 /**
  * Owns the official Sonora Rust engine for the lifetime of the Android process.
- * All blocking startup and restore work runs away from the UI thread.
+ * Blocking startup and provider work always runs away from the UI thread.
  */
 class CoreController(context: Context) : Listener {
     private val app = context.applicationContext
@@ -47,6 +48,16 @@ class CoreController(context: Context) : Listener {
     val searchResults = mutableStateListOf<Track>()
     var searchMessage by mutableStateOf("Conecte una cuenta para buscar música.")
         private set
+
+    // Google sign-in state. Cookies are kept in memory only until the core accepts them.
+    var youtubeSignInUrl by mutableStateOf<String?>(null)
+        private set
+    var youtubeSignInMessage by mutableStateOf("")
+        private set
+    val youtubeAccountChoices = mutableStateListOf<AccountChoice>()
+    private var youtubeSignInSlug: String? = null
+    @Volatile private var youtubeSignInReady = false
+    @Volatile private var pendingYouTubeCookies: String? = null
 
     @Volatile
     private var engine: Sonora? = null
@@ -72,7 +83,6 @@ class CoreController(context: Context) : Listener {
             accounts.clear()
             accounts.addAll(kept)
             status = "Motor conectado · ${available.size} servicios disponibles"
-            // Restore saved sessions in the background; credentials remain inside Sonora Core.
             kept.forEach { account ->
                 runCatching { runBlocking { instance.restore(account.slug) } }
                     .onFailure { Log.w(TAG, "No se pudo restaurar ${account.slug}", it) }
@@ -85,10 +95,102 @@ class CoreController(context: Context) : Listener {
         }
     }
 
+    /** Starts the official YouTube Music cookie sign-in described by the provider metadata. */
+    fun connectYouTubeAccount() {
+        worker.execute {
+            val instance = engine ?: run {
+                error = "El motor todavía no está disponible."
+                return@execute
+            }
+            val service = services.firstOrNull { it.kind == "youtube" || it.slug == "youtube" }
+            val web = service?.web
+            if (service == null || web == null) {
+                error = "El motor no publicó el acceso web de YouTube Music."
+                return@execute
+            }
+            youtubeSignInSlug = service.slug
+            youtubeSignInReady = false
+            pendingYouTubeCookies = null
+            youtubeAccountChoices.clear()
+            youtubeSignInUrl = web.url
+            youtubeSignInMessage = "Inicie sesión en Google. La sesión se entregará directamente al motor de Sonora."
+            status = "Esperando el inicio de sesión de YouTube Music…"
+
+            runCatching {
+                runBlocking {
+                    instance.signIn(service.slug, SignInRequest.Secret, object : SignInPrompts {
+                        override fun prompt(prompt: SignInPrompt) {
+                            // The provider first asks for the cookie header. If the user finished
+                            // the web sign-in unusually quickly, deliver the buffered value now.
+                            if (!youtubeSignInReady) {
+                                youtubeSignInReady = true
+                                pendingYouTubeCookies?.let { cookies ->
+                                    pendingYouTubeCookies = null
+                                    instance.answerSignIn(service.slug, cookies)
+                                }
+                            }
+                            if (prompt is SignInPrompt.Accounts) {
+                                youtubeAccountChoices.clear()
+                                youtubeAccountChoices.addAll(prompt.choices)
+                                youtubeSignInMessage = "Seleccione la cuenta o canal de Google que desea utilizar."
+                            }
+                        }
+                    })
+                }
+            }.onSuccess {
+                refreshAccounts()
+                youtubeSignInUrl = null
+                youtubeAccountChoices.clear()
+                youtubeSignInMessage = "YouTube Music quedó conectado."
+                status = "YouTube Music conectado"
+                error = null
+            }.onFailure { failure ->
+                Log.w(TAG, "No se pudo vincular YouTube Music", failure)
+                youtubeSignInUrl = null
+                youtubeAccountChoices.clear()
+                youtubeSignInMessage = "No se pudo completar el inicio de sesión."
+                error = failure.message ?: "Error al conectar YouTube Music."
+                status = "No se pudo conectar YouTube Music"
+            }
+        }
+    }
+
+    /** Called by the login WebView after it sees Google's signed-in YouTube proof cookie. */
+    fun submitYouTubeCookies(cookieHeader: String) {
+        val slug = youtubeSignInSlug ?: return
+        val cleaned = cookieHeader.trim()
+        if (cleaned.isEmpty()) return
+        youtubeSignInMessage = "Verificando la sesión con YouTube Music…"
+        if (youtubeSignInReady) {
+            engine?.answerSignIn(slug, cleaned)
+        } else {
+            pendingYouTubeCookies = cleaned
+        }
+    }
+
+    fun chooseYouTubeAccount(choice: AccountChoice) {
+        val slug = youtubeSignInSlug ?: return
+        engine?.answerSignIn(slug, choice.id)
+        youtubeAccountChoices.clear()
+        youtubeSignInMessage = "Conectando la cuenta seleccionada…"
+    }
+
+    fun cancelYouTubeSignIn() {
+        val slug = youtubeSignInSlug
+        if (slug != null) engine?.cancelSignIn(slug)
+        youtubeSignInSlug = null
+        youtubeSignInReady = false
+        pendingYouTubeCookies = null
+        youtubeSignInUrl = null
+        youtubeAccountChoices.clear()
+        youtubeSignInMessage = "Inicio de sesión cancelado."
+        status = "Conexión cancelada"
+    }
+
     fun connectAnonymous(slug: String) {
         worker.execute {
             val instance = engine ?: return@execute
-            status = "Conectando servicio…"
+            status = "Conectando servicio como invitado…"
             runCatching {
                 runBlocking {
                     instance.signIn(slug, SignInRequest.Anonymous, object : SignInPrompts {
@@ -184,10 +286,7 @@ class CoreController(context: Context) : Listener {
         this.playback = playback
     }
 
-    override fun progress(positionMs: ULong, durationMs: ULong) {
-        // Playback snapshots carry the full state; progress-only updates are intentionally light.
-    }
-
+    override fun progress(positionMs: ULong, durationMs: ULong) = Unit
     override fun queue(queue: Queue) = Unit
 
     override fun problem(problem: Problem) {
@@ -195,11 +294,8 @@ class CoreController(context: Context) : Listener {
     }
 
     override fun notice(notice: PlayerNotice) = Unit
-
     override fun session(together: Together) = Unit
-
     override fun sessionNotice(notice: SessionNotice) = Unit
-
     override fun sessionFollows(slug: String) = Unit
 
     fun shutdown() {
