@@ -15,6 +15,9 @@ import uniffi.sonora_core.PlayerNotice
 import uniffi.sonora_core.Problem
 import uniffi.sonora_core.Queue
 import uniffi.sonora_core.Service
+import uniffi.sonora_core.SearchResults
+import uniffi.sonora_core.SearchSink
+import uniffi.sonora_core.Track
 import uniffi.sonora_core.SessionNotice
 import uniffi.sonora_core.Sonora
 import uniffi.sonora_core.Together
@@ -37,6 +40,9 @@ class CoreController(context: Context) : Listener {
         private set
     val services = mutableStateListOf<Service>()
     val accounts = mutableStateListOf<Account>()
+    val searchResults = mutableStateListOf<Track>()
+    var searchMessage by mutableStateOf("Conecte una cuenta para buscar música.")
+        private set
 
     @Volatile
     private var engine: Sonora? = null
@@ -72,6 +78,53 @@ class CoreController(context: Context) : Listener {
             Log.e(TAG, "No se pudo iniciar Sonora Core", failure)
             error = failure.message ?: failure.javaClass.simpleName
             status = "No se pudo iniciar el motor"
+        }
+    }
+
+    fun search(query: String) {
+        val asked = query.trim()
+        if (asked.isEmpty()) {
+            searchResults.clear()
+            searchMessage = "Escriba el nombre de una canción, artista o álbum."
+            return
+        }
+        worker.execute {
+            val instance = engine ?: run {
+                searchMessage = "El motor todavía no está disponible."
+                return@execute
+            }
+            val provider = accounts.firstOrNull { it.authenticated }?.slug
+            if (provider == null) {
+                searchResults.clear()
+                searchMessage = "Conecte una cuenta de música para iniciar la búsqueda."
+                return@execute
+            }
+            searchMessage = "Buscando en ${accounts.firstOrNull { it.slug == provider }?.service ?: provider}…"
+            runCatching {
+                runBlocking {
+                    instance.search(provider, asked, object : SearchSink {
+                        override fun results(results: SearchResults) {
+                            searchResults.clear()
+                            searchResults.addAll(results.tracks)
+                            searchMessage = if (results.tracks.isEmpty()) "No se encontraron canciones." else "${results.tracks.size} canciones encontradas."
+                        }
+                    })
+                }
+            }.onFailure {
+                Log.w(TAG, "Falló la búsqueda", it)
+                searchMessage = it.message ?: "No se pudo completar la búsqueda."
+            }
+        }
+    }
+
+    fun play(track: Track) {
+        worker.execute {
+            val instance = engine ?: return@execute
+            runCatching { instance.play(track.provider, listOf(track.id), 0u, null) }
+                .onFailure {
+                    Log.w(TAG, "No se pudo reproducir ${track.name}", it)
+                    error = it.message
+                }
         }
     }
 
