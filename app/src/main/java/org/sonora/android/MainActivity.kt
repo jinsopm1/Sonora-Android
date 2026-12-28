@@ -43,6 +43,15 @@ private val SonoraAccent = Color(0xFFB7D7B0)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Load the official Rust core and give it the Android context before any core object starts.
+        runCatching {
+            System.loadLibrary("sonora_core")
+            org.sonorahq.sonora.model.NativeHost.attach(
+                applicationContext,
+                filesDir.absolutePath,
+                cacheDir.absolutePath
+            )
+        }.onFailure { android.util.Log.e("Sonora", "Could not initialise native core", it) }
         setContent {
             MaterialTheme {
                 SonoraApp()
