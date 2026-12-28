@@ -28,6 +28,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -146,6 +148,41 @@ private fun HomeScreen(controller: CoreController?) {
                         Text(service.methods.joinToString(" · ") { it.name.lowercase() }, color = Muted, fontSize = 11.sp)
                     }
                     Text(if (service.several) "＋" else "›", color = Accent, fontSize = 20.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchScreen(controller: CoreController?) {
+    var query by remember { androidx.compose.runtime.mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("BUSCAR EN TUS SERVICIOS", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Canción, artista o álbum") }
+        )
+        Button(onClick = { controller?.search(query) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Buscar música")
+        }
+        Text(controller?.searchMessage ?: "El motor se está iniciando…", color = Muted, fontSize = 12.sp)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(controller?.searchResults ?: emptyList(), key = { "${it.provider}:${it.id}" }) { track ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(14.dp)).padding(13.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(track.name, color = Color.White, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Text(track.artists, color = Muted, fontSize = 12.sp, maxLines = 1)
+                    }
+                    Button(onClick = { controller?.play(track) }, enabled = track.playable) {
+                        Text("Play")
+                    }
                 }
             }
         }
