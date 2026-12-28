@@ -26,6 +26,8 @@ android {
 }
 
 dependencies {
+    // UniFFI Kotlin bindings call the Rust shared library through JNA.
+    implementation("net.java.dev.jna:jna:5.17.0@aar")
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
     androidTestImplementation(composeBom)
