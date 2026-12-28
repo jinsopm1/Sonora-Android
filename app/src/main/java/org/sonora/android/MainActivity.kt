@@ -30,6 +30,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Button
+import uniffi.sonora_core.SignInMethod
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -147,7 +148,13 @@ private fun HomeScreen(controller: CoreController?) {
                         Text(service.name, color = Color.White, fontWeight = FontWeight.Medium)
                         Text(service.methods.joinToString(" · ") { it.name.lowercase() }, color = Muted, fontSize = 11.sp)
                     }
-                    Text(if (service.several) "＋" else "›", color = Accent, fontSize = 20.sp)
+                    if (service.methods.contains(SignInMethod.ANONYMOUS)) {
+                        Button(onClick = { controller?.connectAnonymous(service.slug) }) {
+                            Text("Conectar")
+                        }
+                    } else {
+                        Text("›", color = Accent, fontSize = 20.sp)
+                    }
                 }
             }
         }
