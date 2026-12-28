@@ -1,6 +1,10 @@
 package org.sonora.android
 
 import android.os.Bundle
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -22,6 +26,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -29,8 +34,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Button
-import uniffi.sonora_core.SignInMethod
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,6 +47,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import uniffi.sonora_core.SignInMethod
 
 private val Background = Color(0xFF101311)
 private val SurfaceColor = Color(0xFF1A211D)
@@ -87,9 +92,7 @@ private fun SonoraApp(controller: CoreController?) {
                         Text("SONORA", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
                         Text(tabs[selectedTab], color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    Box(
-                        modifier = Modifier.background(SurfaceColor, CircleShape).padding(horizontal = 13.dp, vertical = 9.dp)
-                    ) {
+                    Box(modifier = Modifier.background(SurfaceColor, CircleShape).padding(horizontal = 13.dp, vertical = 9.dp)) {
                         Text("ANDROID", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     }
                 }
@@ -99,6 +102,10 @@ private fun SonoraApp(controller: CoreController?) {
                     1 -> SearchScreen(controller)
                     2 -> LibraryScreen(controller)
                     else -> SettingsScreen(controller)
+                }
+
+                if (controller?.youtubeSignInUrl != null) {
+                    YouTubeLoginPanel(controller)
                 }
             }
 
@@ -128,30 +135,21 @@ private fun HomeScreen(controller: CoreController?) {
             Text(controller?.status ?: "Preparando el motor…", color = Accent, fontSize = 13.sp)
             controller?.error?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 12.sp) }
             Text(
-                "El motor oficial de Sonora está integrado como biblioteca nativa. Las cuentas guardadas se restauran desde el almacenamiento privado del teléfono.",
+                "Conecte sus servicios o escuche como invitado. Las cuentas se guardan de forma privada en este teléfono.",
                 color = Muted, fontSize = 13.sp, lineHeight = 20.sp
             )
         }
     }
 
     controller?.playback?.track?.let { track ->
-        Card(
-            colors = CardDefaults.cardColors(containerColor = SurfaceColor),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(15.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        Card(colors = CardDefaults.cardColors(containerColor = SurfaceColor), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("REPRODUCIENDO", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text(track.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     Text(track.artists, color = Muted, fontSize = 12.sp, maxLines = 1)
                 }
-                Button(onClick = { controller.togglePlay() }) {
-                    Text("Pausa")
-                }
+                Button(onClick = { controller.togglePlay() }) { Text("Pausa") }
             }
         }
     }
@@ -162,23 +160,81 @@ private fun HomeScreen(controller: CoreController?) {
     } else {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(controller.services, key = { it.slug }) { service ->
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(14.dp)).padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(service.name, color = Color.White, fontWeight = FontWeight.Medium)
-                        Text(service.methods.joinToString(" · ") { it.name.lowercase() }, color = Muted, fontSize = 11.sp)
-                    }
-                    if (service.methods.contains(SignInMethod.ANONYMOUS)) {
-                        Button(onClick = { controller?.connectAnonymous(service.slug) }) {
-                            Text("Conectar")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(service.name, color = Color.White, fontWeight = FontWeight.Medium)
+                            Text(service.methods.joinToString(" · ") { it.name.lowercase() }, color = Muted, fontSize = 11.sp)
                         }
-                    } else {
-                        Text("›", color = Accent, fontSize = 20.sp)
+                        if (service.methods.contains(SignInMethod.ANONYMOUS)) {
+                            Button(onClick = { controller.connectAnonymous(service.slug) }) { Text("Invitado") }
+                        }
+                    }
+                    if (service.kind == "youtube" && service.methods.contains(SignInMethod.SECRET)) {
+                        Button(onClick = { controller.connectYouTubeAccount() }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Vincular cuenta de Google")
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun YouTubeLoginPanel(controller: CoreController) {
+    val loginUrl = controller.youtubeSignInUrl ?: return
+    Card(
+        colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("VINCULAR YOUTUBE MUSIC", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(controller.youtubeSignInMessage, color = Muted, fontSize = 12.sp)
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().height(390.dp),
+                factory = { context ->
+                    WebView(context).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        CookieManager.getInstance().setAcceptCookie(true)
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                        webChromeClient = WebChromeClient()
+                        var submitted = false
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView, url: String) {
+                                super.onPageFinished(view, url)
+                                if (submitted) return
+                                CookieManager.getInstance().flush()
+                                val cookies = CookieManager.getInstance().getCookie("https://music.youtube.com").orEmpty()
+                                val signedIn = cookies.contains("SAPISID=") || cookies.contains("__Secure-3PAPISID=")
+                                if (signedIn) {
+                                    submitted = true
+                                    controller.submitYouTubeCookies(cookies)
+                                }
+                            }
+                        }
+                        loadUrl(loginUrl)
+                    }
+                },
+                update = { }
+            )
+            if (controller.youtubeAccountChoices.isNotEmpty()) {
+                Text("Seleccione la cuenta o canal:", color = Color.White, fontWeight = FontWeight.SemiBold)
+                controller.youtubeAccountChoices.forEach { choice ->
+                    Button(onClick = { controller.chooseYouTubeAccount(choice) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(choice.name + (choice.detail?.let { " · $it" } ?: ""))
+                    }
+                }
+            }
+            Button(onClick = { controller.cancelYouTubeSignIn() }, modifier = Modifier.fillMaxWidth()) {
+                Text("Cancelar")
+            }
+            Text("La contraseña se introduce en la página de Google. Sonora recibe la cookie de sesión necesaria y la guarda localmente; no la envía a un servidor de Sonora.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         }
     }
 }
@@ -188,30 +244,17 @@ private fun SearchScreen(controller: CoreController?) {
     var query by remember { androidx.compose.runtime.mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("BUSCAR EN TUS SERVICIOS", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("Canción, artista o álbum") }
-        )
-        Button(onClick = { controller?.search(query) }, modifier = Modifier.fillMaxWidth()) {
-            Text("Buscar música")
-        }
+        OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Canción, artista o álbum") })
+        Button(onClick = { controller?.search(query) }, modifier = Modifier.fillMaxWidth()) { Text("Buscar música") }
         Text(controller?.searchMessage ?: "El motor se está iniciando…", color = Muted, fontSize = 12.sp)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(controller?.searchResults ?: emptyList(), key = { "${it.provider}:${it.id}" }) { track ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(14.dp)).padding(13.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Row(modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(14.dp)).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(track.name, color = Color.White, fontWeight = FontWeight.Medium, maxLines = 1)
                         Text(track.artists, color = Muted, fontSize = 12.sp, maxLines = 1)
                     }
-                    Button(onClick = { controller?.play(track) }, enabled = track.playable) {
-                        Text("Play")
-                    }
+                    Button(onClick = { controller?.play(track) }, enabled = track.playable) { Text("Play") }
                 }
             }
         }
@@ -222,7 +265,7 @@ private fun SearchScreen(controller: CoreController?) {
 private fun LibraryScreen(controller: CoreController?) {
     Text("CUENTAS CONECTADAS", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
     if (controller == null || controller.accounts.isEmpty()) {
-        Text("Todavía no hay cuentas restauradas. Seleccione un servicio para iniciar sesión cuando esté habilitada la pantalla de conexión.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
+        Text("Todavía no hay cuentas conectadas. Vincule un servicio desde Inicio.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
     } else {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(controller.accounts, key = { it.slug }) { account ->
@@ -241,12 +284,4 @@ private fun SettingsScreen(controller: CoreController?) {
     Text(controller?.status ?: "No iniciado", color = Color.White, fontSize = 15.sp)
     Text("Sonora Core · Rust + UniFFI", color = Muted, fontSize = 12.sp)
     Text("Los datos de sesión y biblioteca se guardan en el almacenamiento privado de esta aplicación.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
-}
-
-@Composable
-private fun InfoScreen(title: String, description: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-        Text(description, color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
-    }
 }
