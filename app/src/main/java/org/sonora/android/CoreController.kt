@@ -120,7 +120,7 @@ class CoreController(context: Context) : Listener {
                 searchMessage = "El motor todavía no está disponible."
                 return@execute
             }
-            val provider = accounts.firstOrNull { it.authenticated }?.slug
+            val provider = accounts.firstOrNull { !it.away }?.slug ?: accounts.firstOrNull()?.slug
             if (provider == null) {
                 searchResults.clear()
                 searchMessage = "Conecte una cuenta de música para iniciar la búsqueda."
