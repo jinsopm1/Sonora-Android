@@ -22,6 +22,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
       - name: Set up Android SDK and NDK
         uses: android-actions/setup-android@v4
         with:
@@ -52,14 +57,13 @@ jobs:
         working-directory: sonora-core
         run: |
           scripts/mobile android ../core-out
-          mkdir -p ../app/src/main/jniLibs/arm64-v8a
-          cp ../core-out/jniLibs/arm64-v8a/libsonora_core.so ../app/src/main/jniLibs/arm64-v8a/
-          mkdir -p ../app/src/main/java/org/sonorahq/sonora/core
-          find ../core-out/bindings -type f -name '*.kt' -exec cp {} ../app/src/main/java/org/sonorahq/sonora/core/ \\;
+          test -f ../core-out/jniLibs/arm64-v8a/libsonora_core.so
+          find ../core-out/bindings -type f -name '*.kt' -print -exec cp {} ../app/src/main/java/org/sonorahq/sonora/core/ \;
+          test -n "$(find ../app/src/main/java/org/sonorahq/sonora/core -type f -name '*.kt' -print -quit)"
           cp ../core-out/crates.json ../app/src/main/
 
       - name: Build Android APK
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
