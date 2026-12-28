@@ -11,9 +11,9 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - name: Checkout
+      - name: Checkout Android app
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -22,19 +22,43 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
+      - name: Set up Android SDK and NDK
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018'
           accept-android-sdk-licenses: true
-          log-accepted-android-sdk-licenses: false
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
         with:
-          gradle-version: '8.9'
+          targets: aarch64-linux-android
 
-      - name: Build debug APK
+      - name: Install cargo-ndk and bindgen dependencies
+        run: |
+          cargo install cargo-ndk --locked
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libclang-dev
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Checkout official Sonora core
+        uses: actions/checkout@v4
+        with:
+          repository: sonorahq/sonora-core
+          ref: dea36fadd772139fcc9a5384b9e0563b8aa71123
+          path: sonora-core
+          persist-credentials: false
+
+      - name: Build official Android core and Kotlin bindings
+        working-directory: sonora-core
+        run: |
+          scripts/mobile android ../core-out
+          mkdir -p ../app/src/main/jniLibs/arm64-v8a
+          cp ../core-out/jniLibs/arm64-v8a/libsonora_core.so ../app/src/main/jniLibs/arm64-v8a/
+          mkdir -p ../app/src/main/java/org/sonorahq/sonora/core
+          cp ../core-out/bindings/*.kt ../app/src/main/java/org/sonorahq/sonora/core/
+          cp ../core-out/crates.json ../app/src/main/
+
+      - name: Build Android APK
         run: gradle --no-daemon assembleDebug
 
       - name: Upload APK
