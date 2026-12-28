@@ -41,11 +41,11 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: '1.100.0'
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi
 
       - name: Verify pinned Rust target and configure NDK
         run: |
-          rustup target add aarch64-linux-android --toolchain 1.100.0
+          rustup target add aarch64-linux-android armv7-linux-androideabi --toolchain 1.100.0
           rustup target list --installed --toolchain 1.100.0
           rustup show active-toolchain
           echo "ANDROID_NDK_HOME=$ANDROID_NDK_ROOT" >> "$GITHUB_ENV"
@@ -69,6 +69,9 @@ jobs:
         run: |
           scripts/mobile android ../core-out
           test -f ../core-out/jniLibs/arm64-v8a/libsonora_core.so
+          # Also package a 32-bit ARM core for devices running a 32-bit Android userspace.
+          cargo ndk --platform 26 -t armeabi-v7a -o ../core-out/jniLibs build --locked --release -p mobile
+          test -f ../core-out/jniLibs/armeabi-v7a/libsonora_core.so
           mkdir -p ../app/src/main/jniLibs
           cp -R ../core-out/jniLibs/. ../app/src/main/jniLibs/
           mkdir -p ../app/src/main/java/org/sonorahq/sonora/core
@@ -78,6 +81,14 @@ jobs:
 
       - name: Build Android APK
         run: gradle --no-daemon :app:assembleDebug
+
+      - name: Verify APK package and signature
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
+          unzip -l "$APK" | grep -E 'lib/(arm64-v8a|armeabi-v7a)/libsonora_core.so'
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
