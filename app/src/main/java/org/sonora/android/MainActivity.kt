@@ -48,7 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import uniffi.sonora_core.SignInMethod
+import org.sonorahq.sonora.core.SignInMethod
 
 private val Background = Color(0xFF101311)
 private val SurfaceColor = Color(0xFF1A211D)
