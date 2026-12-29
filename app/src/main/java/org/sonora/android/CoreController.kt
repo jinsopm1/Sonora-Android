@@ -10,6 +10,7 @@ import kotlinx.coroutines.runBlocking
 import org.sonorahq.sonora.model.NativeHost
 import org.sonorahq.sonora.core.Account
 import org.sonorahq.sonora.core.AccountChoice
+import org.sonorahq.sonora.core.EqualizerSound
 import org.sonorahq.sonora.core.Listener
 import org.sonorahq.sonora.core.LyricsAnswer
 import org.sonorahq.sonora.core.LyricsListener
@@ -50,6 +51,7 @@ class CoreController(context: Context) : Listener {
         private set
     var durationMs by mutableStateOf(0L)
     var queue by mutableStateOf<Queue?>(null)
+    var equalizer by mutableStateOf<EqualizerSound?>(null)
         private set
     var coverUrl by mutableStateOf<String?>(null)
         private set
@@ -97,6 +99,7 @@ class CoreController(context: Context) : Listener {
             val kept = instance.accounts()
             services.clear()
             services.addAll(available)
+            equalizer = instance.preferences().equalizer
             accounts.clear()
             accounts.addAll(kept)
             status = "Motor conectado · ${available.size} servicios disponibles"
@@ -353,6 +356,24 @@ class CoreController(context: Context) : Listener {
         }
     }
 
+    fun setEqualizer(enabled: Boolean) {
+        worker.execute {
+            runCatching {
+                engine?.setEqualizer(enabled)
+                equalizer = engine?.preferences()?.equalizer
+            }.onFailure { error = it.message ?: "No se pudo actualizar el ecualizador." }
+        }
+    }
+
+    fun setTone(bass: Double, treble: Double) {
+        worker.execute {
+            runCatching {
+                engine?.setTone(bass, treble, true)
+                equalizer = engine?.preferences()?.equalizer
+            }.onFailure { error = it.message ?: "No se pudo ajustar el sonido." }
+        }
+    }
+
     fun next() {
         worker.execute {
             runCatching { engine?.next() }
@@ -398,6 +419,7 @@ class CoreController(context: Context) : Listener {
 
     private fun refreshAccounts() {
         val instance = engine ?: return
+        runCatching { instance.preferences().equalizer }.onSuccess { equalizer = it }
         runCatching { instance.accounts() }
             .onSuccess { latest ->
                 accounts.clear()
