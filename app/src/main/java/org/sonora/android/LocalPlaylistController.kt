@@ -92,14 +92,14 @@ class LocalPlaylistController(context: Context) {
         val name = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')?.ifBlank { "Lista importada" } ?: "Lista importada"
         if (imported.isEmpty()) return "No se encontraron canciones de esta lista en la biblioteca del teléfono."
         create(name, imported)
-        return "Lista importada: $name (\${imported.size} canciones)."
+        return "Lista importada: $name (${imported.size} canciones)."
     }
 
     fun exportM3u(uri: Uri, playlist: LocalPlaylist) {
         app.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { writer ->
             writer.appendLine("#EXTM3U")
             playlist.tracks.forEach { track ->
-                writer.appendLine("#EXTINF:\${track.durationMs / 1000},\${track.artist} - \${track.title}")
+                writer.appendLine("#EXTINF:${track.durationMs / 1000},${track.artist} - ${track.title}")
                 writer.appendLine(track.uri.toString())
             }
         } ?: throw IllegalStateException("No se pudo guardar el archivo M3U.")
