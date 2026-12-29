@@ -8,6 +8,7 @@ import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -215,8 +217,15 @@ private fun HomeScreen(controller: CoreController?) {
                 }
                 Text(controller.lyricsStatus, color = Muted, fontSize = 11.sp)
                 if (controller.lyricsLines.isNotEmpty()) {
-                    val active = controller.lyricsLines.indexOfLast { it.startMs.toLong() <= controller.positionMs }.coerceAtLeast(0)
+                    val active = controller.lyricsLines.indexOfLast {
+                        it.startMs.toLong() <= controller.positionMs
+                    }.coerceAtLeast(0)
+                    val lyricsListState = rememberLazyListState()
+                    LaunchedEffect(active) {
+                        lyricsListState.animateScrollToItem(active)
+                    }
                     LazyColumn(
+                        state = lyricsListState,
                         modifier = Modifier.fillMaxWidth().height(250.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
@@ -224,6 +233,9 @@ private fun HomeScreen(controller: CoreController?) {
                             val line = controller.lyricsLines[index]
                             Text(
                                 line.text,
+                                modifier = Modifier.clickable {
+                                    controller.seekTo(line.startMs.toLong())
+                                },
                                 color = if (index == active) Color.White else Muted,
                                 fontSize = if (index == active) 22.sp else 16.sp,
                                 fontWeight = if (index == active) FontWeight.Bold else FontWeight.Medium,
