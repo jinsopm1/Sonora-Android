@@ -206,10 +206,27 @@ private fun HomeScreen(controller: CoreController?) {
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
+                    horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Button(onClick = { controller.togglePlay() }) { Text("Reproducir / Pausar") }
+                    Button(
+                        onClick = { controller.previous() },
+                        enabled = controller.playback?.hasPrevious == true
+                    ) { Text("Anterior") }
+                    Button(onClick = { controller.togglePlay() }) {
+                        Text(if (controller.playback?.status?.name == "PLAYING") "Pausar" else "Reproducir")
+                    }
+                    Button(
+                        onClick = { controller.next() },
+                        enabled = controller.playback?.hasNext == true
+                    ) { Text("Siguiente") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("ALEATORIO", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = { controller.setShuffle(controller.playback?.shuffle != true) }) {
+                        Text(if (controller.playback?.shuffle == true) "Activado" else "Desactivado")
+                    }
                 }
 
                 HorizontalDivider(color = Color(0xFF34423A))
@@ -278,6 +295,28 @@ private fun HomeScreen(controller: CoreController?) {
                     }
                 } else {
                     Text("La letra se mostrará aquí cuando el servicio disponga de ella.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
+                }
+
+                HorizontalDivider(color = Color(0xFF34423A))
+                Text("A CONTINUACIÓN", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                val upcoming = controller.queue?.upcoming.orEmpty()
+                if (upcoming.isEmpty()) {
+                    Text("No hay canciones en espera.", color = Muted, fontSize = 12.sp)
+                } else {
+                    upcoming.take(8).forEachIndexed { index, queued ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("${index + 1}", color = Accent, fontSize = 12.sp)
+                            Spacer(Modifier.size(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(queued.track.name, color = Color.White, fontSize = 13.sp, maxLines = 1)
+                                Text(queued.track.artists, color = Muted, fontSize = 11.sp, maxLines = 1)
+                            }
+                            Text(queued.reason.name.lowercase(), color = Muted, fontSize = 9.sp)
+                        }
+                    }
                 }
             }
         }
