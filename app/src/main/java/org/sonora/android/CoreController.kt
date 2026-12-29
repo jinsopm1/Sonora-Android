@@ -62,7 +62,7 @@ class CoreController(context: Context) : Listener {
     val services = mutableStateListOf<Service>()
     val accounts = mutableStateListOf<Account>()
     val searchResults = mutableStateListOf<Track>()
-    var searchMessage by mutableStateOf("Conecte una cuenta para buscar música.")
+    var searchMessage by mutableStateOf("Puede buscar como invitado en los servicios que lo permitan.")
         private set
 
     // Google sign-in state. Cookies are kept in memory only until the core accepts them.
@@ -238,16 +238,59 @@ class CoreController(context: Context) : Listener {
                 searchMessage = "El motor todavía no está disponible."
                 return@execute
             }
-            val provider = accounts.firstOrNull { !it.away }?.slug ?: accounts.firstOrNull()?.slug
+
+            // Prefer an existing session. If there is none, try a provider's
+            // official anonymous/guest mode instead of forcing Google sign-in.
+            var provider = accounts.firstOrNull { !it.away }?.slug
+                ?: accounts.firstOrNull()?.slug
+
             if (provider == null) {
+                val guestService = services.firstOrNull {
+                    it.methods.contains(SignInMethod.ANONYMOUS)
+                }
+                if (guestService == null) {
+                    searchResults.clear()
+                    searchMessage = "Ningún servicio disponible permite buscar sin iniciar sesión. Puede vincular uno desde Inicio."
+                    return@execute
+                }
+
+                searchMessage = "Conectando como invitado a ${guestService.name}…"
+                val guestResult = runCatching {
+                    runBlocking {
+                        instance.signIn(
+                            guestService.slug,
+                            SignInRequest.Anonymous,
+                            object : SignInPrompts {
+                                override fun prompt(prompt: SignInPrompt) {
+                                    Log.i(TAG, "El modo invitado solicitó un paso adicional: $prompt")
+                                }
+                            }
+                        )
+                    }
+                }
+                if (guestResult.isFailure) {
+                    searchResults.clear()
+                    val reason = guestResult.exceptionOrNull()?.message
+                    searchMessage = reason?.let { "No se pudo iniciar el modo invitado: $it" }
+                        ?: "Este servicio no permitió el acceso como invitado."
+                    return@execute
+                }
+                refreshAccounts()
+                provider = guestService.slug
+            }
+
+            val selectedProvider = provider ?: run {
                 searchResults.clear()
-                searchMessage = "Conecte una cuenta de música para iniciar la búsqueda."
+                searchMessage = "No hay un servicio disponible para buscar."
                 return@execute
             }
-            searchMessage = "Buscando en ${accounts.firstOrNull { it.slug == provider }?.service ?: provider}…"
+            val serviceName = services.firstOrNull { it.slug == selectedProvider }?.name
+                ?: accounts.firstOrNull { it.slug == selectedProvider }?.service
+                ?: selectedProvider
+            searchMessage = "Buscando en $serviceName…"
             runCatching {
                 runBlocking {
-                    instance.search(provider, asked, object : SearchSink {
+                    instance.search(selectedProvider, asked, object : SearchSink {
                         override fun results(results: SearchResults) {
                             searchResults.clear()
                             searchResults.addAll(results.tracks)
