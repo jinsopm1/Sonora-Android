@@ -24,7 +24,7 @@ data class LocalAudioTrack(
 class LocalAudioController(context: Context) {
     private val app = context.applicationContext
     val tracks = mutableStateListOf<LocalAudioTrack>()
-    val current = mutableStateOf<LocalAudioTrack?>(null)
+    val currentTrackState = mutableStateOf<LocalAudioTrack?>(null)
     val isPlaying = mutableStateOf(false)
     val positionMs = mutableStateOf(0)
     val durationMs = mutableStateOf(0)
@@ -82,7 +82,7 @@ class LocalAudioController(context: Context) {
                 setDataSource(app, track.uri)
                 setOnPreparedListener {
                     it.start()
-                    this@LocalAudioController.current.value = track
+                    currentTrackState.value = track
                     this@LocalAudioController.isPlaying.value = true
                     this@LocalAudioController.durationMs.value = it.duration
                     this@LocalAudioController.positionMs.value = 0
@@ -125,7 +125,7 @@ class LocalAudioController(context: Context) {
     fun refreshPosition() {
         runCatching {
             player?.let {
-                if (current.value != null) {
+                if (currentTrackState.value != null) {
                     positionMs.value = it.currentPosition
                     durationMs.value = it.duration
                     isPlaying.value = it.isPlaying
