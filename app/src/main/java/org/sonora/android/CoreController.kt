@@ -536,6 +536,14 @@ class CoreController(context: Context) : Listener {
         }
     }
 
+    fun moveUpcoming(from: Int, gap: Int) {
+        if (from < 0 || gap < 0) return
+        worker.execute {
+            runCatching { engine?.moveUpcoming(from.toUInt(), gap.toUInt()) }
+                .onFailure { error = it.message ?: "No se pudo reordenar la cola." }
+        }
+    }
+
     fun clearUpcoming() {
         worker.execute {
             runCatching { engine?.clearUpcoming() }
