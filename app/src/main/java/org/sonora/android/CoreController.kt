@@ -11,6 +11,9 @@ import org.sonorahq.sonora.model.NativeHost
 import org.sonorahq.sonora.core.Account
 import org.sonorahq.sonora.core.AccountChoice
 import org.sonorahq.sonora.core.Listener
+import org.sonorahq.sonora.core.LyricsAnswer
+import org.sonorahq.sonora.core.LyricsListener
+import org.sonorahq.sonora.core.LyricsLine
 import org.sonorahq.sonora.core.Playback
 import org.sonorahq.sonora.core.PlayerNotice
 import org.sonorahq.sonora.core.Problem
@@ -43,6 +46,17 @@ class CoreController(context: Context) : Listener {
         private set
     var playback by mutableStateOf<Playback?>(null)
         private set
+    var positionMs by mutableStateOf(0L)
+        private set
+    var coverUrl by mutableStateOf<String?>(null)
+        private set
+    var lyricsLines by mutableStateOf<List<LyricsLine>>(emptyList())
+        private set
+    var lyricsSource by mutableStateOf("")
+        private set
+    var lyricsStatus by mutableStateOf("Las letras aparecerán al reproducir una canción.")
+        private set
+    private var lyricsTrackKey: String? = null
     val services = mutableStateListOf<Service>()
     val accounts = mutableStateListOf<Account>()
     val searchResults = mutableStateListOf<Track>()
@@ -246,7 +260,7 @@ class CoreController(context: Context) : Listener {
         }
     }
 
-    fun togglePlay() {
+    private fun loadTrackDetails(track: Track) {\n        val key = "${track.provider}:${track.id}"\n        if (lyricsTrackKey == key) return\n        lyricsTrackKey = key\n        lyricsLines = emptyList()\n        lyricsSource = ""\n        lyricsStatus = "Buscando letras…"\n        coverUrl = track.cover?.let { original ->\n            runCatching { engine?.coverLarge(track.provider, original) ?: original }.getOrNull()\n        }\n        worker.execute {\n            val instance = engine ?: return@execute\n            runCatching {\n                runBlocking {\n                    instance.lyrics(track.provider, track.id, object : LyricsListener {\n                        override fun early(answer: LyricsAnswer) { applyLyrics(answer) }\n                    })\n                }\n            }.onFailure { failure ->\n                android.os.Handler(android.os.Looper.getMainLooper()).post {\n                    if (lyricsTrackKey == key) lyricsStatus = "No se pudieron cargar las letras."\n                }\n                Log.i(TAG, "No se encontraron letras para ${track.name}", failure)\n            }.onSuccess { answer -> applyLyrics(answer) }\n        }\n    }\n\n    private fun applyLyrics(answer: LyricsAnswer) {\n        android.os.Handler(android.os.Looper.getMainLooper()).post {\n            when (answer) {\n                is LyricsAnswer.Found -> {\n                    lyricsLines = answer.lyrics.lines\n                    lyricsSource = answer.lyrics.source\n                    lyricsStatus = if (answer.lyrics.synced) "Letras sincronizadas" else "Letras disponibles · sin sincronización"\n                }\n                LyricsAnswer.Instrumental -> { lyricsLines = emptyList(); lyricsStatus = "Esta canción es instrumental." }\n                LyricsAnswer.Missing -> { lyricsLines = emptyList(); lyricsStatus = "No hay letras disponibles para esta canción." }\n            }\n        }\n    }\n\n    fun togglePlay() {
         worker.execute {
             runCatching { engine?.togglePlay() }
                 .onFailure { error = it.message }
