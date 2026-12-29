@@ -48,6 +48,8 @@ class CoreController(context: Context) : Listener {
         private set
     var positionMs by mutableStateOf(0L)
         private set
+    var durationMs by mutableStateOf(0L)
+        private set
     var coverUrl by mutableStateOf<String?>(null)
         private set
     var lyricsLines by mutableStateOf<List<LyricsLine>>(emptyList())
@@ -345,9 +347,25 @@ class CoreController(context: Context) : Listener {
 
     override fun playback(playback: Playback) {
         this.playback = playback
+        positionMs = playback.positionMs.toLong()
+        durationMs = playback.durationMs.toLong()
+        playback.track?.let { loadTrackDetails(it) }
     }
 
-    override fun progress(positionMs: ULong, durationMs: ULong) = Unit
+    override fun progress(positionMs: ULong, durationMs: ULong) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            this.positionMs = positionMs.toLong()
+            this.durationMs = durationMs.toLong()
+        }
+    }
+
+    fun seekTo(position: Long) {
+        val safePosition = position.coerceAtLeast(0L)
+        worker.execute {
+            runCatching { engine?.seek(safePosition.toULong()) }
+                .onFailure { error = it.message ?: "No se pudo cambiar la posición." }
+        }
+    }
     override fun queue(queue: Queue) = Unit
 
     override fun problem(problem: Problem) {
