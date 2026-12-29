@@ -160,7 +160,7 @@ private fun HomeScreen(controller: CoreController?) {
                     }
                     Button(onClick = { controller.togglePlay() }) { Text("Pausa") }
                 }
-                Divider(color = Color(0xFF34423A))
+                HorizontalDivider(color = Color(0xFF34423A))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("LETRA", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                     Spacer(Modifier.weight(1f))
@@ -168,13 +168,13 @@ private fun HomeScreen(controller: CoreController?) {
                 }
                 Text(controller.lyricsStatus, color = Muted, fontSize = 11.sp)
                 if (controller.lyricsLines.isNotEmpty()) {
-                    val active = controller.lyricsLines.indexOfLast { it.startMs <= controller.positionMs }.coerceAtLeast(0)
+                    val active = controller.lyricsLines.indexOfLast { it.startMs.toLong() <= controller.positionMs }.coerceAtLeast(0)
                     LazyColumn(modifier = Modifier.fillMaxWidth().height(230.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(controller.lyricsLines.size) { index ->
                             val line = controller.lyricsLines[index]
                             Text(
                                 line.text,
-                                color = if (index == active && controller.lyricsLines.firstOrNull()?.startMs?.let { it > 0L } != true) Color.White else Muted,
+                                color = if (index == active && controller.lyricsLines.firstOrNull()?.startMs?.let { it > 0u } != true) Color.White else Muted,
                                 fontSize = if (index == active) 21.sp else 16.sp,
                                 fontWeight = if (index == active) FontWeight.Bold else FontWeight.Medium,
                                 lineHeight = 27.sp
