@@ -49,6 +49,7 @@ class CoreController(context: Context) : Listener {
     var positionMs by mutableStateOf(0L)
         private set
     var durationMs by mutableStateOf(0L)
+    var queue by mutableStateOf<Queue?>(null)
         private set
     var coverUrl by mutableStateOf<String?>(null)
         private set
@@ -352,6 +353,27 @@ class CoreController(context: Context) : Listener {
         }
     }
 
+    fun next() {
+        worker.execute {
+            runCatching { engine?.next() }
+                .onFailure { error = it.message ?: "No se pudo avanzar a la siguiente canción." }
+        }
+    }
+
+    fun previous() {
+        worker.execute {
+            runCatching { engine?.previous() }
+                .onFailure { error = it.message ?: "No se pudo volver a la canción anterior." }
+        }
+    }
+
+    fun setShuffle(enabled: Boolean) {
+        worker.execute {
+            runCatching { engine?.setShuffle(enabled) }
+                .onFailure { error = it.message ?: "No se pudo cambiar el modo aleatorio." }
+        }
+    }
+
     fun togglePlay() {
         worker.execute {
             runCatching { engine?.togglePlay() }
@@ -409,7 +431,11 @@ class CoreController(context: Context) : Listener {
                 .onFailure { error = it.message ?: "No se pudo cambiar la posición." }
         }
     }
-    override fun queue(queue: Queue) = Unit
+    override fun queue(queue: Queue) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            this.queue = queue
+        }
+    }
 
     override fun problem(problem: Problem) {
         error = problem.toString()
