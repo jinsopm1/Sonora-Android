@@ -15,8 +15,9 @@ La aplicación utiliza una interfaz Android nativa con Jetpack Compose y el moto
 - Búsqueda de canciones y reproducción de pistas compatibles.
 - Portada ampliada cuando el proveedor la facilita; carga de portada fuera del hilo visual y protección frente a letras tardías de una canción anterior.
 - Controles de reproducción anterior, reproducir/pausar y siguiente, habilitados según el estado real del motor.
-- Modo aleatorio conectado al motor oficial.
+- Modos aleatorio, repetición (apagada/todas/una) y reproducción automática conectados al motor oficial.
 - Cola en vivo: muestra las próximas canciones, permite saltar a una canción, quitarla y vaciar las próximas.
+- Descarga de canciones desde resultados cuando el proveedor lo admite; el motor oficial gestiona la disponibilidad sin conexión.
 - Ecualizador nativo conectado al motor: activar/desactivar y ajustar graves/agudos. Los perfiles y la edición de diez bandas aún no están en la interfaz.
 - Letras del motor oficial: desplazamiento automático con la canción, resaltado karaoke por palabra cuando la fuente aporta tiempos, romanización y voces de fondo cuando están disponibles.
 - Tocar una línea de la letra permite saltar a ese punto de la canción.
@@ -24,7 +25,7 @@ La aplicación utiliza una interfaz Android nativa con Jetpack Compose y el moto
 
 ### Funciones de escritorio aún pendientes de adaptación
 
-Esta rama todavía no ofrece paridad completa con Sonora de escritorio. Faltan, entre otras, biblioteca local con selector de archivos Android y persistencia de permisos, descargas verificadas y modo sin conexión, editor de etiquetas, importación/exportación M3U, perfiles AutoEQ y ecualizador gráfico de diez bandas, scrobbling, casting/sesiones y personalización avanzada. La cola ya permite saltar, quitar y vaciar canciones, pero aún no reordenarlas arrastrando. Se deben implementar y probar por etapas; no se consideran disponibles por el mero hecho de existir en el producto de escritorio.
+Esta rama todavía no ofrece paridad completa con Sonora de escritorio. Faltan, entre otras, biblioteca local con selector de archivos Android y persistencia de permisos, vista/gestión de descargas y verificación de reproducción sin conexión, editor de etiquetas, importación/exportación M3U, perfiles AutoEQ y ecualizador gráfico de diez bandas, scrobbling, casting/sesiones y personalización avanzada. La cola ya permite saltar, quitar y vaciar canciones, pero aún no reordenarlas arrastrando. Se deben implementar y probar por etapas; no se consideran disponibles por el mero hecho de existir en el producto de escritorio.
 
 ## Acceso y restricciones de proveedores
 
