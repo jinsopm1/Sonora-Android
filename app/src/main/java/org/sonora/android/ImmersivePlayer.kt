@@ -1,0 +1,196 @@
+package org.sonora.android
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
+
+@Composable
+fun ImmersivePlayer(
+    controller: CoreController,
+    overlayAlpha: Float,
+    spectrum: AudioSpectrumController,
+    onClose: () -> Unit
+) {
+    val track = controller.playback?.track
+    var scrubPosition by remember(track?.id) { mutableFloatStateOf(controller.positionMs.toFloat()) }
+    var scrubbing by remember(track?.id) { mutableStateOf(false) }
+    var showLyrics by remember { mutableStateOf(true) }
+    val duration = controller.durationMs.coerceAtLeast(1L)
+
+    LaunchedEffect(controller.positionMs, scrubbing) {
+        if (!scrubbing) scrubPosition = controller.positionMs.toFloat().coerceIn(0f, duration.toFloat())
+    }
+
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Box(Modifier.fillMaxSize().background(Color(0xFF080B09))) {
+            if (track != null) {
+                AsyncImage(
+                    model = controller.coverUrl ?: track.cover,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Box(Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    listOf(Color.Black.copy(alpha = 0.50f), Color.Black.copy(alpha = overlayAlpha), Color.Black.copy(alpha = 0.97f))
+                )
+            ))
+            Column(
+                Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onClose) { Text("⌄", color = Color.White, fontSize = 30.sp) }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("REPRODUCIENDO DESDE SONORA", color = Color.White.copy(alpha = 0.72f), fontSize = 9.sp, letterSpacing = 1.4.sp)
+                        Text(track?.album ?: "Tu música", color = Color.White, fontSize = 12.sp, maxLines = 1)
+                    }
+                    IconButton(onClick = { showLyrics = !showLyrics }) {
+                        Text(if (showLyrics) "♪" else "♫", color = Color.White, fontSize = 22.sp)
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                if (track != null) {
+                    AsyncImage(
+                        model = controller.coverUrl ?: track.cover,
+                        contentDescription = "Portada del álbum",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().weight(0.36f, fill = false).aspectRatio(1f).clip(RoundedCornerShape(20.dp))
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text(track.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                    Text(track.artists, color = Color.White.copy(alpha = 0.72f), fontSize = 14.sp, maxLines = 1)
+                } else {
+                    Text("No hay una canción reproduciéndose", color = Color.White, fontSize = 18.sp)
+                }
+
+                if (spectrum.levels.value.any { it > 0.05f }) {
+                    SpectrumBars(spectrum.levels.value, Modifier.fillMaxWidth().height(62.dp).padding(top = 8.dp))
+                } else {
+                    Spacer(Modifier.height(12.dp))
+                }
+
+                if (showLyrics) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("LETRA / KARAOKE", color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, letterSpacing = 1.3.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text(controller.lyricsStatus, color = Color.White.copy(alpha = 0.65f), fontSize = 9.sp, maxLines = 1)
+                    }
+                    if (controller.lyricsLines.isNotEmpty()) {
+                        val activeLine = controller.lyricsLines.indexOfLast { it.startMs.toLong() <= controller.positionMs }.coerceAtLeast(0)
+                        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                        LaunchedEffect(activeLine) { listState.animateScrollToItem(activeLine) }
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxWidth().weight(1f, fill = true).padding(top = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            itemsIndexed(controller.lyricsLines) { index, line ->
+                                val activeWord = line.words.indexOfLast { it.startMs.toLong() <= controller.positionMs }
+                                val lyric = buildAnnotatedString {
+                                    if (line.words.isNotEmpty()) {
+                                        line.words.forEachIndexed { wordIndex, word ->
+                                            withStyle(SpanStyle(
+                                                color = if (index == activeLine && wordIndex <= activeWord) Color(0xFFC9F5B8)
+                                                    else if (index == activeLine) Color.White else Color.White.copy(alpha = 0.50f),
+                                                fontWeight = if (index == activeLine) FontWeight.Bold else FontWeight.Medium
+                                            )) { append(word.text) }
+                                        }
+                                    } else {
+                                        withStyle(SpanStyle(color = if (index == activeLine) Color.White else Color.White.copy(alpha = 0.48f))) {
+                                            append(line.text)
+                                        }
+                                    }
+                                }
+                                Text(
+                                    lyric,
+                                    fontSize = if (index == activeLine) 21.sp else 16.sp,
+                                    lineHeight = if (index == activeLine) 28.sp else 22.sp,
+                                    fontWeight = if (index == activeLine) FontWeight.Bold else FontWeight.Medium,
+                                    modifier = Modifier.fillMaxWidth().clickable { controller.seekTo(line.startMs.toLong()) }
+                                )
+                            }
+                        }
+                    } else {
+                        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                            Text(
+                                controller.lyricsStatus.ifBlank { "No hay letras disponibles para esta canción." },
+                                color = Color.White.copy(alpha = 0.78f), fontSize = 14.sp
+                            )
+                        }
+                    }
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+
+                Slider(
+                    value = scrubPosition.coerceIn(0f, duration.toFloat()),
+                    onValueChange = { scrubPosition = it; scrubbing = true },
+                    onValueChangeFinished = { controller.seekTo(scrubPosition.toLong()); scrubbing = false },
+                    valueRange = 0f..duration.toFloat(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(Modifier.fillMaxWidth()) {
+                    Text(formatPlaybackTime(if (scrubbing) scrubPosition.toLong() else controller.positionMs), color = Color.White, fontSize = 10.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text(formatPlaybackTime(controller.durationMs), color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { controller.previous() }) { Text("◀|", color = Color.White, fontSize = 20.sp) }
+                    Button(onClick = { controller.togglePlay() }) {
+                        Text(if (controller.playback?.status?.name == "PLAYING") "PAUSAR" else "REPRODUCIR")
+                    }
+                    IconButton(onClick = { controller.next() }) { Text("|▶", color = Color.White, fontSize = 20.sp) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpectrumBars(levels: List<Float>, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val gap = 3.dp.toPx()
+        val barWidth = ((size.width - gap * (levels.size - 1)) / levels.size).coerceAtLeast(1f)
+        levels.forEachIndexed { index, level ->
+            val height = size.height * level.coerceIn(0.03f, 1f)
+            val left = index * (barWidth + gap)
+            drawRoundRect(
+                color = Color(0xFFC9F5B8).copy(alpha = 0.55f + level.coerceIn(0f, 1f) * 0.45f),
+                topLeft = androidx.compose.ui.geometry.Offset(left, (size.height - height) / 2f),
+                size = androidx.compose.ui.geometry.Size(barWidth, height),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2f)
+            )
+        }
+    }
+}
