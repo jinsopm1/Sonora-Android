@@ -465,6 +465,51 @@ private fun SettingsScreen(controller: CoreController?) {
     Text("ESTADO DEL MOTOR", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
     Text(controller?.status ?: "No iniciado", color = Color.White, fontSize = 15.sp)
     Text("Sonora Core · Rust + UniFFI", color = Muted, fontSize = 12.sp)
+
+    val equalizer = controller?.equalizer
+    if (controller != null && equalizer != null) {
+        var bass by remember(equalizer.bass) { mutableFloatStateOf(equalizer.bass.toFloat().coerceIn(-12f, 12f)) }
+        var treble by remember(equalizer.treble) { mutableFloatStateOf(equalizer.treble.toFloat().coerceIn(-12f, 12f)) }
+        Card(
+            colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("ECUALIZADOR", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                        Text(if (equalizer.on) "Activado" else "Desactivado", color = Muted, fontSize = 12.sp)
+                    }
+                    Button(onClick = { controller.setEqualizer(!equalizer.on) }) {
+                        Text(if (equalizer.on) "Apagar" else "Encender")
+                    }
+                }
+                Text("Graves · ${"%.1f".format(bass)} dB", color = Color.White, fontSize = 13.sp)
+                Slider(
+                    value = bass,
+                    onValueChange = { bass = it },
+                    valueRange = -12f..12f,
+                    onValueChangeFinished = { controller.setTone(bass.toDouble(), treble.toDouble()) },
+                    enabled = equalizer.on
+                )
+                Text("Agudos · ${"%.1f".format(treble)} dB", color = Color.White, fontSize = 13.sp)
+                Slider(
+                    value = treble,
+                    onValueChange = { treble = it },
+                    valueRange = -12f..12f,
+                    onValueChangeFinished = { controller.setTone(bass.toDouble(), treble.toDouble()) },
+                    enabled = equalizer.on
+                )
+                Text("Ajuste básico de graves y agudos. Los perfiles y las 10 bandas quedan para la siguiente etapa.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+        }
+    } else {
+        Text("El ecualizador se habilitará cuando el motor termine de cargar.", color = Muted, fontSize = 12.sp)
+    }
+
+    Text("CUENTAS Y PRIVACIDAD", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+    Text("No es obligatorio vincular Google para abrir la aplicación. La búsqueda anónima depende de los servicios compatibles.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
     Text("Los datos de sesión y biblioteca se guardan en el almacenamiento privado de esta aplicación.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
 }
 
