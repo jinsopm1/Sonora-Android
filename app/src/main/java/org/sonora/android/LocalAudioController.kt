@@ -90,7 +90,7 @@ class LocalAudioController(context: Context) {
                 setOnCompletionListener { next() }
                 setOnErrorListener { _, what, extra ->
                     message.value = "No se pudo reproducir este archivo (audio $what/$extra)."
-                    isPlaying.value = false
+                    this@LocalAudioController.isPlaying.value = false
                     true
                 }
                 prepareAsync()
