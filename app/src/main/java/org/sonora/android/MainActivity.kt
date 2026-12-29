@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import coil.compose.AsyncImage
 import org.sonorahq.sonora.core.SignInMethod
 
 private val Background = Color(0xFF101311)
@@ -143,13 +145,44 @@ private fun HomeScreen(controller: CoreController?) {
 
     controller?.playback?.track?.let { track ->
         Card(colors = CardDefaults.cardColors(containerColor = SurfaceColor), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-            Row(modifier = Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("REPRODUCIENDO", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text(track.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    Text(track.artists, color = Muted, fontSize = 12.sp, maxLines = 1)
+            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+                    AsyncImage(
+                        model = controller.coverUrl ?: track.cover,
+                        contentDescription = "Portada de ${track.album}",
+                        modifier = Modifier.size(88.dp),
+                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("REPRODUCIENDO", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text(track.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                        Text(track.artists, color = Muted, fontSize = 12.sp, maxLines = 2)
+                        Text(track.album, color = Muted, fontSize = 11.sp, maxLines = 1)
+                    }
+                    Button(onClick = { controller.togglePlay() }) { Text("Pausa") }
                 }
-                Button(onClick = { controller.togglePlay() }) { Text("Pausa") }
+                Divider(color = Color(0xFF34423A))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("LETRA", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text(controller.lyricsSource, color = Muted, fontSize = 10.sp)
+                }
+                Text(controller.lyricsStatus, color = Muted, fontSize = 11.sp)
+                if (controller.lyricsLines.isNotEmpty()) {
+                    val active = controller.lyricsLines.indexOfLast { it.startMs <= controller.positionMs }.coerceAtLeast(0)
+                    LazyColumn(modifier = Modifier.fillMaxWidth().height(230.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(controller.lyricsLines.size) { index ->
+                            val line = controller.lyricsLines[index]
+                            Text(
+                                line.text,
+                                color = if (index == active && controller.lyricsLines.firstOrNull()?.startMs?.let { it > 0L } != true) Color.White else Muted,
+                                fontSize = if (index == active) 21.sp else 16.sp,
+                                fontWeight = if (index == active) FontWeight.Bold else FontWeight.Medium,
+                                lineHeight = 27.sp
+                            )
+                            line.under?.let { Text(it.text, color = Muted, fontSize = 12.sp) }
+                        }
+                    }
+                }
             }
         }
     }
