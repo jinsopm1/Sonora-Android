@@ -636,11 +636,11 @@ private fun LibraryScreen(controller: CoreController?, localController: LocalAud
                     Text("\${playlist.tracks.size} canciones", color = Muted, fontSize = 11.sp)
                 }
                 Button(onClick = {
-                    exportPlaylist = playlist
+                    exportPlaylist = playlist.copy(tracks = playlist.tracks.mapNotNull { saved -> localController?.tracks?.firstOrNull { it.id == saved.id } })
                     exportPlaylistLauncher.launch("\${playlist.name}.m3u")
                 }) { Text("Exportar") }
                 Text("×", color = Muted, fontSize = 20.sp, modifier = Modifier.clickable {
-                    playlistController.delete(playlist.id)
+                    playlistController?.delete(playlist.id)
                     playlistMessage = "Playlist eliminada."
                 }.padding(horizontal = 8.dp))
             }
@@ -651,7 +651,7 @@ private fun LibraryScreen(controller: CoreController?, localController: LocalAud
                         "   \${actual.title} · \${actual.artist}",
                         color = Muted,
                         fontSize = 11.sp,
-                        modifier = Modifier.fillMaxWidth().clickable { localController.play(actual) }.padding(vertical = 4.dp)
+                        modifier = Modifier.fillMaxWidth().clickable { localController?.play(actual) }.padding(vertical = 4.dp)
                     )
                 }
             }
