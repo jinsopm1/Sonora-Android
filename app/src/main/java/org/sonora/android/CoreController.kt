@@ -316,15 +316,18 @@ class CoreController(context: Context) : Listener {
         lyricsLines = emptyList()
         lyricsSource = ""
         lyricsStatus = "Buscando letras…"
-        coverUrl = track.cover?.let { original ->
-            runCatching { engine?.coverLarge(track.provider, original) ?: original }.getOrNull()
-        }
         worker.execute {
             val instance = engine ?: return@execute
+            val largeCover = track.cover?.let { original ->
+                runCatching { instance.coverLarge(track.provider, original) }.getOrNull() ?: original
+            }
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (lyricsTrackKey == key) coverUrl = largeCover
+            }
             runCatching {
                 runBlocking {
                     instance.lyrics(track.provider, track.id, object : LyricsListener {
-                        override fun early(answer: LyricsAnswer) { applyLyrics(answer) }
+                        override fun early(answer: LyricsAnswer) { applyLyrics(answer, key) }
                     })
                 }
             }.onFailure { failure ->
@@ -332,12 +335,13 @@ class CoreController(context: Context) : Listener {
                     if (lyricsTrackKey == key) lyricsStatus = "No se pudieron cargar las letras."
                 }
                 Log.i(TAG, "No se encontraron letras para ${track.name}", failure)
-            }.onSuccess { answer -> applyLyrics(answer) }
+            }.onSuccess { answer -> applyLyrics(answer, key) }
         }
     }
 
-    private fun applyLyrics(answer: LyricsAnswer) {
+    private fun applyLyrics(answer: LyricsAnswer, key: String) {
         android.os.Handler(android.os.Looper.getMainLooper()).post {
+            if (lyricsTrackKey != key) return@post
             when (answer) {
                 is LyricsAnswer.Found -> {
                     lyricsLines = answer.lyrics.lines
