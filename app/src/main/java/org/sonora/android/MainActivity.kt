@@ -303,9 +303,21 @@ private fun HomeScreen(controller: CoreController?) {
                 if (upcoming.isEmpty()) {
                     Text("No hay canciones en espera.", color = Muted, fontSize = 12.sp)
                 } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${upcoming.size} canciones en cola", color = Muted, fontSize = 11.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            "Vaciar",
+                            color = Accent,
+                            fontSize = 11.sp,
+                            modifier = Modifier.clickable { controller.clearUpcoming() }.padding(6.dp)
+                        )
+                    }
                     upcoming.take(8).forEachIndexed { index, queued ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                controller.jumpToQueueItem(queued.uid)
+                            }.padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("${index + 1}", color = Accent, fontSize = 12.sp)
@@ -314,7 +326,12 @@ private fun HomeScreen(controller: CoreController?) {
                                 Text(queued.track.name, color = Color.White, fontSize = 13.sp, maxLines = 1)
                                 Text(queued.track.artists, color = Muted, fontSize = 11.sp, maxLines = 1)
                             }
-                            Text(queued.reason.name.lowercase(), color = Muted, fontSize = 9.sp)
+                            Text(
+                                "Quitar",
+                                color = Muted,
+                                fontSize = 10.sp,
+                                modifier = Modifier.clickable { controller.removeQueued(queued.uid) }.padding(8.dp)
+                            )
                         }
                     }
                 }
