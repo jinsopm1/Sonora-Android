@@ -47,7 +47,7 @@ fun ImmersivePlayer(
 
     Dialog(
         onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Box(Modifier.fillMaxSize().background(Color(0xFF080B09))) {
             if (track != null) {
