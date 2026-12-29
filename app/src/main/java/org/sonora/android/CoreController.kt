@@ -66,6 +66,7 @@ class CoreController(context: Context) : Listener {
     val accounts = mutableStateListOf<Account>()
     val searchResults = mutableStateListOf<Track>()
     var searchMessage by mutableStateOf("Puede buscar como invitado en los servicios que lo permitan.")
+    var downloadMessage by mutableStateOf("")
         private set
 
     // Google sign-in state. Cookies are kept in memory only until the core accepts them.
@@ -424,6 +425,19 @@ class CoreController(context: Context) : Listener {
         worker.execute {
             runCatching { engine?.togglePlay() }
                 .onFailure { error = it.message }
+        }
+    }
+
+    fun download(track: Track) {
+        worker.execute {
+            val instance = engine ?: return@execute
+            runCatching { instance.downloadTracks(track.provider, listOf(track.id)) }
+                .onSuccess { count ->
+                    downloadMessage = if (count > 0u) "Descarga iniciada para ${track.name}." else "El servicio no aceptó la descarga de ${track.name}."
+                }
+                .onFailure { failure ->
+                    downloadMessage = failure.message ?: "No se pudo descargar la canción."
+                }
         }
     }
 
