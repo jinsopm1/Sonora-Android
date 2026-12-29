@@ -388,6 +388,27 @@ class CoreController(context: Context) : Listener {
         }
     }
 
+    fun jumpToQueueItem(uid: String) {
+        worker.execute {
+            runCatching { engine?.jump(uid) }
+                .onFailure { error = it.message ?: "No se pudo abrir esa canción de la cola." }
+        }
+    }
+
+    fun removeQueued(uid: String) {
+        worker.execute {
+            runCatching { engine?.removeQueued(uid) }
+                .onFailure { error = it.message ?: "No se pudo quitar la canción de la cola." }
+        }
+    }
+
+    fun clearUpcoming() {
+        worker.execute {
+            runCatching { engine?.clearUpcoming() }
+                .onFailure { error = it.message ?: "No se pudo vaciar la cola." }
+        }
+    }
+
     fun setShuffle(enabled: Boolean) {
         worker.execute {
             runCatching { engine?.setShuffle(enabled) }
