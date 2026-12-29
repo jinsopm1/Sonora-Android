@@ -1,11 +1,16 @@
 package org.sonora.android
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,6 +55,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,13 +81,15 @@ private val Muted = Color(0xFFB7C1BA)
 
 class MainActivity : ComponentActivity() {
     private var controller: CoreController? = null
+    private var localController: LocalAudioController? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         controller = CoreController(applicationContext)
+        localController = LocalAudioController(applicationContext)
         setContent {
             MaterialTheme {
-                SonoraApp(controller = controller)
+                SonoraApp(controller = controller, localController = localController)
             }
         }
     }
@@ -88,12 +97,14 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         controller?.shutdown()
         controller = null
+        localController?.release()
+        localController = null
         super.onDestroy()
     }
 }
 
 @Composable
-private fun SonoraApp(controller: CoreController?) {
+private fun SonoraApp(controller: CoreController?, localController: LocalAudioController?) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Inicio", "Buscar", "Biblioteca", "Ajustes")
     val icons = listOf(Icons.Default.Home, Icons.Default.Search, Icons.Default.LibraryMusic, Icons.Default.Settings)
@@ -117,7 +128,7 @@ private fun SonoraApp(controller: CoreController?) {
                 when (selectedTab) {
                     0 -> HomeScreen(controller)
                     1 -> SearchScreen(controller)
-                    2 -> LibraryScreen(controller)
+                    2 -> LibraryScreen(controller, localController)
                     else -> SettingsScreen(controller)
                 }
 
@@ -507,14 +518,59 @@ private fun SearchScreen(controller: CoreController?) {
 }
 
 @Composable
-private fun LibraryScreen(controller: CoreController?) {
+private fun LibraryScreen(controller: CoreController?, localController: LocalAudioController?) {
     var selectedProvider by remember(controller?.accounts?.firstOrNull()?.slug) {
         mutableStateOf(controller?.accounts?.firstOrNull()?.slug)
+    }
+    val context = LocalContext.current
+    val audioPermission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+    var hasAudioPermission by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED)
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasAudioPermission = granted
+        if (granted) localController?.scan()
+        else localController?.message?.let { it.value = "El permiso de audio es necesario para mostrar los archivos locales." }
+    }
+    LaunchedEffect(hasAudioPermission) {
+        if (hasAudioPermission) localController?.scan()
     }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        Text("MÚSICA DEL TELÉFONO", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text(localController?.message?.value ?: "Biblioteca local no disponible.", color = Muted, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                if (hasAudioPermission) localController?.scan() else permissionLauncher.launch(audioPermission)
+            }) { Text(if (hasAudioPermission) "Actualizar música" else "Permitir acceso") }
+            if (hasAudioPermission) {
+                Button(onClick = { localController?.previous() }) { Text("Anterior") }
+                Button(onClick = { localController?.toggle() }) { Text(if (localController?.isPlaying?.value == true) "Pausar" else "Play/Pausa") }
+                Button(onClick = { localController?.next() }) { Text("Siguiente") }
+            }
+        }
+        localController?.current?.value?.let { current ->
+            Text("REPRODUCIENDO · ${current.title}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("${current.artist} · ${formatPlaybackTime(localController.positionMs.value.toLong())} / ${formatPlaybackTime(localController.durationMs.value.toLong())}", color = Muted, fontSize = 11.sp)
+        }
+        if (hasAudioPermission && localController != null) {
+            localController.tracks.take(100).forEach { track ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(12.dp))
+                        .clickable { localController.play(track) }.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(track.title, color = Color.White, fontSize = 13.sp, maxLines = 1)
+                        Text("${track.artist} · ${track.album}", color = Muted, fontSize = 11.sp, maxLines = 1)
+                    }
+                    Text(if (localController.current.value?.id == track.id && localController.isPlaying.value) "▶" else "Play", color = Accent, fontSize = 12.sp)
+                }
+            }
+        }
+        HorizontalDivider(color = Color(0xFF34423A))
         Text("CUENTAS CONECTADAS", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         if (controller == null || controller.accounts.isEmpty()) {
             Text("Todavía no hay cuentas conectadas. Puede probar servicios invitados desde Inicio.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
