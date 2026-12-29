@@ -83,14 +83,16 @@ private val Muted = Color(0xFFB7C1BA)
 class MainActivity : ComponentActivity() {
     private var controller: CoreController? = null
     private var localController: LocalAudioController? = null
+    private var playlistController: LocalPlaylistController? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         controller = CoreController(applicationContext)
         localController = LocalAudioController(applicationContext)
+        playlistController = LocalPlaylistController(applicationContext)
         setContent {
             MaterialTheme {
-                SonoraApp(controller = controller, localController = localController)
+                SonoraApp(controller = controller, localController = localController, playlistController = playlistController)
             }
         }
     }
@@ -100,12 +102,13 @@ class MainActivity : ComponentActivity() {
         controller = null
         localController?.release()
         localController = null
+        playlistController = null
         super.onDestroy()
     }
 }
 
 @Composable
-private fun SonoraApp(controller: CoreController?, localController: LocalAudioController?) {
+private fun SonoraApp(controller: CoreController?, localController: LocalAudioController?, playlistController: LocalPlaylistController?) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Inicio", "Buscar", "Biblioteca", "Ajustes")
     val icons = listOf(Icons.Default.Home, Icons.Default.Search, Icons.Default.LibraryMusic, Icons.Default.Settings)
@@ -129,7 +132,7 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
                 when (selectedTab) {
                     0 -> HomeScreen(controller)
                     1 -> SearchScreen(controller)
-                    2 -> LibraryScreen(controller, localController)
+                    2 -> LibraryScreen(controller, localController, playlistController)
                     else -> SettingsScreen(controller)
                 }
 
@@ -519,7 +522,7 @@ private fun SearchScreen(controller: CoreController?) {
 }
 
 @Composable
-private fun LibraryScreen(controller: CoreController?, localController: LocalAudioController?) {
+private fun LibraryScreen(controller: CoreController?, localController: LocalAudioController?, playlistController: LocalPlaylistController?) {
     var selectedProvider by remember(controller?.accounts?.firstOrNull()?.slug) {
         mutableStateOf(controller?.accounts?.firstOrNull()?.slug)
     }
@@ -532,6 +535,25 @@ private fun LibraryScreen(controller: CoreController?, localController: LocalAud
         hasAudioPermission = granted
         if (granted) localController?.scan()
         else localController?.message?.let { it.value = "El permiso de audio es necesario para mostrar los archivos locales." }
+    }
+    var playlistName by remember { mutableStateOf("") }
+    var playlistMessage by remember { mutableStateOf("") }
+    var exportPlaylist by remember { mutableStateOf<LocalPlaylist?>(null) }
+    val importPlaylistLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && localController != null && playlistController != null) {
+            playlistMessage = runCatching { playlistController.importM3u(uri, localController.tracks.toList()) }
+                .getOrElse { "No se pudo importar la lista: \${it.message ?: "error"}" }
+        }
+    }
+    val exportPlaylistLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
+        val selected = exportPlaylist
+        if (uri != null && selected != null && playlistController != null) {
+            playlistMessage = runCatching {
+                playlistController.exportM3u(uri, selected)
+                "Lista exportada: \${selected.name}"
+            }.getOrElse { "No se pudo exportar: \${it.message ?: "error"}" }
+        }
+        exportPlaylist = null
     }
     LaunchedEffect(hasAudioPermission) {
         if (hasAudioPermission) localController?.scan()
@@ -576,6 +598,61 @@ private fun LibraryScreen(controller: CoreController?, localController: LocalAud
                         Text("${track.artist} · ${track.album}", color = Muted, fontSize = 11.sp, maxLines = 1)
                     }
                     Text(if (localController.current.value?.id == track.id && localController.isPlaying.value) "▶" else "Play", color = Accent, fontSize = 12.sp)
+                }
+            }
+        }
+        HorizontalDivider(color = Color(0xFF34423A))
+        Text("PLAYLISTS LOCALES", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        OutlinedTextField(
+            value = playlistName,
+            onValueChange = { playlistName = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Nombre de la nueva playlist") },
+            singleLine = true
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    val tracks = localController?.tracks?.toList().orEmpty()
+                    if (tracks.isEmpty()) playlistMessage = "Primero permita el acceso y cargue música local."
+                    else {
+                        playlistController?.create(playlistName, tracks)
+                        playlistMessage = "Playlist creada con \${tracks.size} canciones."
+                        playlistName = ""
+                    }
+                },
+                enabled = playlistName.isNotBlank()
+            ) { Text("Crear con toda la música") }
+            Button(onClick = { importPlaylistLauncher.launch(arrayOf("*/*")) }) { Text("Importar M3U") }
+        }
+        if (playlistMessage.isNotBlank()) Text(playlistMessage, color = Muted, fontSize = 12.sp)
+        playlistController?.playlists?.forEach { playlist ->
+            Row(
+                modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(12.dp)).padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(playlist.name, color = Color.White, fontSize = 13.sp, maxLines = 1)
+                    Text("\${playlist.tracks.size} canciones", color = Muted, fontSize = 11.sp)
+                }
+                Button(onClick = {
+                    exportPlaylist = playlist
+                    exportPlaylistLauncher.launch("\${playlist.name}.m3u")
+                }) { Text("Exportar") }
+                Text("×", color = Muted, fontSize = 20.sp, modifier = Modifier.clickable {
+                    playlistController.delete(playlist.id)
+                    playlistMessage = "Playlist eliminada."
+                }.padding(horizontal = 8.dp))
+            }
+            playlist.tracks.take(3).forEach { saved ->
+                val actual = localController?.tracks?.firstOrNull { it.id == saved.id }
+                if (actual != null) {
+                    Text(
+                        "   \${actual.title} · \${actual.artist}",
+                        color = Muted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.fillMaxWidth().clickable { localController.play(actual) }.padding(vertical = 4.dp)
+                    )
                 }
             }
         }
