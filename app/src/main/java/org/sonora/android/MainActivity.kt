@@ -37,10 +37,14 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -147,44 +151,89 @@ private fun HomeScreen(controller: CoreController?) {
     }
 
     controller?.playback?.track?.let { track ->
-        Card(colors = CardDefaults.cardColors(containerColor = SurfaceColor), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+        var scrubPosition by remember(track.id) { mutableFloatStateOf(controller.positionMs.toFloat()) }
+        var scrubbing by remember(track.id) { mutableStateOf(false) }
+        val duration = controller.durationMs.coerceAtLeast(0L)
+        LaunchedEffect(controller.positionMs, scrubbing) {
+            if (!scrubbing) scrubPosition = controller.positionMs.toFloat().coerceIn(0f, duration.toFloat().coerceAtLeast(1f))
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text("REPRODUCIENDO AHORA", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     AsyncImage(
                         model = controller.coverUrl ?: track.cover,
                         contentDescription = "Portada de ${track.album}",
-                        modifier = Modifier.size(88.dp),
+                        modifier = Modifier.size(132.dp)
                     )
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("REPRODUCIENDO", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text(track.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                        Text(track.artists, color = Muted, fontSize = 12.sp, maxLines = 2)
-                        Text(track.album, color = Muted, fontSize = 11.sp, maxLines = 1)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(track.name, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 3, lineHeight = 23.sp)
+                        Text(track.artists, color = Muted, fontSize = 13.sp, maxLines = 2)
+                        Text(track.album, color = Muted, fontSize = 11.sp, maxLines = 2)
                     }
-                    Button(onClick = { controller.togglePlay() }) { Text("Pausa") }
                 }
+
+                Slider(
+                    value = scrubPosition.coerceIn(0f, duration.toFloat().coerceAtLeast(1f)),
+                    onValueChange = {
+                        scrubbing = true
+                        scrubPosition = it
+                    },
+                    onValueChangeFinished = {
+                        controller.seekTo(scrubPosition.toLong())
+                        scrubbing = false
+                    },
+                    valueRange = 0f..duration.toFloat().coerceAtLeast(1f),
+                    enabled = duration > 0L
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(formatPlaybackTime(if (scrubbing) scrubPosition.toLong() else controller.positionMs), color = Color.White, fontSize = 11.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text(formatPlaybackTime(duration), color = Muted, fontSize = 11.sp)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(onClick = { controller.togglePlay() }) { Text("Reproducir / Pausar") }
+                }
+
                 HorizontalDivider(color = Color(0xFF34423A))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("LETRA", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text("LETRA", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                     Spacer(Modifier.weight(1f))
                     Text(controller.lyricsSource, color = Muted, fontSize = 10.sp)
                 }
                 Text(controller.lyricsStatus, color = Muted, fontSize = 11.sp)
                 if (controller.lyricsLines.isNotEmpty()) {
                     val active = controller.lyricsLines.indexOfLast { it.startMs.toLong() <= controller.positionMs }.coerceAtLeast(0)
-                    LazyColumn(modifier = Modifier.fillMaxWidth().height(230.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().height(250.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
                         items(controller.lyricsLines.size) { index ->
                             val line = controller.lyricsLines[index]
                             Text(
                                 line.text,
-                                color = if (index == active && controller.lyricsLines.firstOrNull()?.startMs?.let { it > 0u } != true) Color.White else Muted,
-                                fontSize = if (index == active) 21.sp else 16.sp,
+                                color = if (index == active) Color.White else Muted,
+                                fontSize = if (index == active) 22.sp else 16.sp,
                                 fontWeight = if (index == active) FontWeight.Bold else FontWeight.Medium,
-                                lineHeight = 27.sp
+                                lineHeight = 29.sp
                             )
                             line.under?.let { Text(it.text, color = Muted, fontSize = 12.sp) }
                         }
                     }
+                } else {
+                    Text("La letra se mostrará aquí cuando el servicio disponga de ella.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
                 }
             }
         }
@@ -334,4 +383,11 @@ private fun SettingsScreen(controller: CoreController?) {
     Text(controller?.status ?: "No iniciado", color = Color.White, fontSize = 15.sp)
     Text("Sonora Core · Rust + UniFFI", color = Muted, fontSize = 12.sp)
     Text("Los datos de sesión y biblioteca se guardan en el almacenamiento privado de esta aplicación.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
+}
+
+private fun formatPlaybackTime(milliseconds: Long): String {
+    val totalSeconds = (milliseconds.coerceAtLeast(0L) / 1000L)
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    return "%d:%02d".format(minutes, seconds)
 }
