@@ -539,7 +539,7 @@ private fun LibraryScreen(controller: CoreController?, localController: LocalAud
     LaunchedEffect(localController?.isPlaying?.value) {
         while (localController?.isPlaying?.value == true) {
             delay(500)
-            localController.refreshPosition()
+            localController?.refreshPosition()
         }
     }
     Column(
