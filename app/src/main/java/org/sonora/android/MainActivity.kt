@@ -109,6 +109,20 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun SonoraApp(controller: CoreController?, localController: LocalAudioController?, playlistController: LocalPlaylistController?) {
+    val context = LocalContext.current
+    val uiPrefs = remember { context.getSharedPreferences("sonora_ui", android.content.Context.MODE_PRIVATE) }
+    var playerOverlayAlpha by remember { mutableFloatStateOf(uiPrefs.getFloat("player_overlay_alpha", 0.76f)) }
+    var showImmersivePlayer by remember { mutableStateOf(false) }
+    val spectrum = remember { AudioSpectrumController() }
+    val spectrumPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) spectrum.start()
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { spectrum.stop() }
+    }
+    LaunchedEffect(playerOverlayAlpha) {
+        uiPrefs.edit().putFloat("player_overlay_alpha", playerOverlayAlpha).apply()
+    }
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Inicio", "Buscar", "Biblioteca", "Ajustes")
     val icons = listOf(Icons.Default.Home, Icons.Default.Search, Icons.Default.LibraryMusic, Icons.Default.Settings)
@@ -130,10 +144,10 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
                 }
 
                 when (selectedTab) {
-                    0 -> HomeScreen(controller)
+                    0 -> HomeScreen(controller) { showImmersivePlayer = true }
                     1 -> SearchScreen(controller)
                     2 -> LibraryScreen(controller, localController, playlistController)
-                    else -> SettingsScreen(controller)
+                    else -> SettingsScreen(controller, playerOverlayAlpha, { playerOverlayAlpha = it }, {\n                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) spectrum.start()\n                        else spectrumPermission.launch(Manifest.permission.RECORD_AUDIO)\n                    }, spectrum.message.value)
                 }
 
                 if (controller?.youtubeSignInUrl != null) {
@@ -153,10 +167,13 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
             }
         }
     }
+    if (showImmersivePlayer && controller != null) {
+        ImmersivePlayer(controller, playerOverlayAlpha, spectrum) { showImmersivePlayer = false }
+    }
 }
 
 @Composable
-private fun HomeScreen(controller: CoreController?) {
+private fun HomeScreen(controller: CoreController?, onOpenPlayer: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = SurfaceColor),
         shape = RoundedCornerShape(22.dp),
@@ -204,6 +221,9 @@ private fun HomeScreen(controller: CoreController?) {
                     }
                 }
 
+                Button(onClick = onOpenPlayer, modifier = Modifier.fillMaxWidth()) {
+                    Text("ABRIR REPRODUCTOR INMERSIVO")
+                }
                 Slider(
                     value = scrubPosition.coerceIn(0f, duration.toFloat().coerceAtLeast(1f)),
                     onValueChange = {
@@ -727,8 +747,21 @@ private fun LibraryScreen(controller: CoreController?, localController: LocalAud
 }
 
 @Composable
-private fun SettingsScreen(controller: CoreController?) {
+private fun SettingsScreen(controller: CoreController?, overlayAlpha: Float, onOverlayAlpha: (Float) -> Unit, onEnableSpectrum: () -> Unit, spectrumStatus: String) {
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = SurfaceColor), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("APARIENCIA DEL REPRODUCTOR", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text("Transparencia del fondo · ${(overlayAlpha * 100).toInt()}%", color = Color.White, fontSize = 13.sp)
+            Slider(value = overlayAlpha, onValueChange = onOverlayAlpha, valueRange = 0.35f..0.95f)
+            Text("El cambio se guarda en este teléfono y se aplica al abrir el reproductor inmersivo.", color = Muted, fontSize = 11.sp)
+            HorizontalDivider(color = Color(0xFF34423A))
+            Text("VISUALIZADOR DE FRECUENCIAS", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(spectrumStatus, color = Muted, fontSize = 11.sp)
+            Button(onClick = onEnableSpectrum, modifier = Modifier.fillMaxWidth()) { Text("ACTIVAR ESPECTRO DE AUDIO") }
+            Text("Usa la captura FFT del audio de salida de Android. Requiere permiso de micrófono del sistema; no se graba ni almacena audio. Algunos dispositivos bloquean la captura del audio global.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+        }
+    }
     Text("ESTADO DEL MOTOR", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
     Text(controller?.status ?: "No iniciado", color = Color.White, fontSize = 15.sp)
     Text("Sonora Core · Rust + UniFFI", color = Muted, fontSize = 12.sp)
