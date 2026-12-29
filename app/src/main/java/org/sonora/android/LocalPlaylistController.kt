@@ -88,7 +88,7 @@ class LocalPlaylistController(context: Context) {
             val tail = line.substringAfterLast('/').substringAfterLast('\\')
             byUri[line] ?: parsed.lastPathSegment?.let { byId[it] }
                 ?: byTitle[tail.substringBeforeLast('.').trim().lowercase()]?.firstOrNull()
-        }.distinctBy { it.id }
+        }.distinctBy { it.id }.toList()
         val name = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')?.ifBlank { "Lista importada" } ?: "Lista importada"
         if (imported.isEmpty()) return "No se encontraron canciones de esta lista en la biblioteca del teléfono."
         create(name, imported)
