@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.delay
 import coil.compose.AsyncImage
 import org.sonorahq.sonora.core.SignInMethod
 
@@ -534,6 +535,12 @@ private fun LibraryScreen(controller: CoreController?, localController: LocalAud
     }
     LaunchedEffect(hasAudioPermission) {
         if (hasAudioPermission) localController?.scan()
+    }
+    LaunchedEffect(localController?.isPlaying?.value) {
+        while (localController?.isPlaying?.value == true) {
+            delay(500)
+            localController.refreshPosition()
+        }
     }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
