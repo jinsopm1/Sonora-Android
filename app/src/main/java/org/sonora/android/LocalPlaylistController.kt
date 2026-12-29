@@ -82,8 +82,12 @@ class LocalPlaylistController(context: Context) {
         val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
         val byUri = available.associateBy { it.uri.toString() }
         val byId = available.associateBy { it.id.toString() }
+        val byTitle = available.groupBy { it.title.trim().lowercase() }
         val imported = lines.mapNotNull { line ->
-            byUri[line] ?: Uri.parse(line).lastPathSegment?.let { byId[it] }
+            val parsed = Uri.parse(line)
+            val tail = line.substringAfterLast('/').substringAfterLast('\\')
+            byUri[line] ?: parsed.lastPathSegment?.let { byId[it] }
+                ?: byTitle[tail.substringBeforeLast('.').trim().lowercase()]?.firstOrNull()
         }.distinctBy { it.id }
         val name = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')?.ifBlank { "Lista importada" } ?: "Lista importada"
         if (imported.isEmpty()) return "No se encontraron canciones de esta lista en la biblioteca del teléfono."
