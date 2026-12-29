@@ -453,9 +453,15 @@ private fun SearchScreen(controller: CoreController?) {
                         Text(track.name, color = Color.White, fontWeight = FontWeight.Medium, maxLines = 1)
                         Text(track.artists, color = Muted, fontSize = 12.sp, maxLines = 1)
                     }
-                    Button(onClick = { controller?.play(track) }, enabled = track.playable) { Text("Play") }
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Button(onClick = { controller?.play(track) }, enabled = track.playable) { Text("Play") }
+                        Button(onClick = { controller?.download(track) }, enabled = track.playable) { Text("Descargar") }
+                    }
                 }
             }
+        }
+        controller?.downloadMessage?.takeIf { it.isNotBlank() }?.let {
+            Text(it, color = Accent, fontSize = 11.sp, lineHeight = 16.sp)
         }
     }
 }
