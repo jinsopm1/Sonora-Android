@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
@@ -39,6 +40,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +51,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -489,16 +492,77 @@ private fun SearchScreen(controller: CoreController?) {
 
 @Composable
 private fun LibraryScreen(controller: CoreController?) {
-    Text("CUENTAS CONECTADAS", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-    if (controller == null || controller.accounts.isEmpty()) {
-        Text("Todavía no hay cuentas conectadas. Vincule un servicio desde Inicio.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
-    } else {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(controller.accounts, key = { it.slug }) { account ->
-                Column(Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(14.dp)).padding(14.dp)) {
-                    Text(account.service, color = Color.White, fontWeight = FontWeight.Medium)
-                    Text(account.name, color = Muted, fontSize = 12.sp)
+    var selectedProvider by remember(controller?.accounts?.firstOrNull()?.slug) {
+        mutableStateOf(controller?.accounts?.firstOrNull()?.slug)
+    }
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("CUENTAS CONECTADAS", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        if (controller == null || controller.accounts.isEmpty()) {
+            Text("Todavía no hay cuentas conectadas. Puede probar servicios invitados desde Inicio.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
+        } else {
+            controller.accounts.forEach { account ->
+                val chosen = selectedProvider == account.slug
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(
+                        if (chosen) Color(0xFF293A31) else SurfaceColor,
+                        RoundedCornerShape(14.dp)
+                    ).clickable {
+                        selectedProvider = account.slug
+                        controller.refreshDownloads(account.slug)
+                    }.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(account.service, color = Color.White, fontWeight = FontWeight.Medium)
+                        Text(account.name, color = Muted, fontSize = 12.sp)
+                    }
+                    Text(if (chosen) "Seleccionada" else "Ver biblioteca", color = Accent, fontSize = 11.sp)
                 }
+            }
+            selectedProvider?.let { provider ->
+                HorizontalDivider(color = Color(0xFF34423A))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("DESCARGAS Y MODO SIN CONEXIÓN", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+                    Button(onClick = { controller.refreshDownloads(provider) }) { Text("Actualizar") }
+                }
+                val underway = controller.downloadsUnderway
+                if (controller.downloadsProvider == provider && underway?.active?.isNotEmpty() == true) {
+                    Text("En proceso: ${underway.active.size} elementos", color = Color.White, fontSize = 13.sp)
+                    Text("${underway.left?.songs ?: 0} canciones pendientes", color = Muted, fontSize = 11.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { controller.retryDownloads(provider) }) { Text("Reintentar") }
+                        Button(onClick = { controller.cancelDownloads(provider) }) { Text("Cancelar") }
+                    }
+                }
+                if (controller.downloadsProvider != provider) {
+                    Text("Pulse Actualizar para consultar las descargas guardadas por este servicio.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                } else {
+                    val saved = controller.downloads?.songs.orEmpty()
+                    Text("${saved.size} canciones descargadas", color = Color.White, fontSize = 13.sp)
+                    if (saved.isEmpty()) {
+                        Text("Todavía no hay canciones descargadas para esta cuenta.", color = Muted, fontSize = 12.sp)
+                    } else {
+                        saved.forEach { track ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(12.dp)).padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(track.name, color = Color.White, fontSize = 13.sp, maxLines = 1)
+                                    Text(track.artists, color = Muted, fontSize = 11.sp, maxLines = 1)
+                                }
+                                Button(onClick = { controller.play(track) }, enabled = track.playable) { Text("Play") }
+                                Text("×", color = Muted, fontSize = 20.sp, modifier = Modifier.clickable {
+                                    controller.removeDownloadedTrack(provider, track.id)
+                                }.padding(horizontal = 8.dp))
+                            }
+                        }
+                    }
+                }
+                Text("Las descargas sin conexión dependen de que el proveedor permita conservar esa pista. La disponibilidad puede cambiar según el servicio.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
         }
     }
@@ -506,6 +570,7 @@ private fun LibraryScreen(controller: CoreController?) {
 
 @Composable
 private fun SettingsScreen(controller: CoreController?) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Text("ESTADO DEL MOTOR", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
     Text(controller?.status ?: "No iniciado", color = Color.White, fontSize = 15.sp)
     Text("Sonora Core · Rust + UniFFI", color = Muted, fontSize = 12.sp)
@@ -552,9 +617,88 @@ private fun SettingsScreen(controller: CoreController?) {
         Text("El ecualizador se habilitará cuando el motor termine de cargar.", color = Muted, fontSize = 12.sp)
     }
 
+    if (controller != null && equalizer != null) {
+        var bandGains by remember(equalizer.gains) {
+            mutableStateOf(equalizer.gains.map { it.toFloat().coerceIn(-12f, 12f) })
+        }
+        Card(
+            colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("ECUALIZADOR GRÁFICO · 10 BANDAS", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Ajuste cada banda entre −12 y +12 dB. Los cambios se guardan en Sonora Core.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(onClick = { controller.setEqualizerPreset(org.sonorahq.sonora.core.EqualizerPreset.FLAT) }) { Text("Plano") }
+                    Button(onClick = { controller.setEqualizerPreset(org.sonorahq.sonora.core.EqualizerPreset.ROCK) }) { Text("Rock") }
+                    Button(onClick = { controller.setEqualizerPreset(org.sonorahq.sonora.core.EqualizerPreset.POP) }) { Text("Pop") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(onClick = { controller.setEqualizerPreset(org.sonorahq.sonora.core.EqualizerPreset.JAZZ) }) { Text("Jazz") }
+                    Button(onClick = { controller.setEqualizerPreset(org.sonorahq.sonora.core.EqualizerPreset.BASS_BOOST) }) { Text("Graves+") }
+                    Button(onClick = { controller.setEqualizerPreset(org.sonorahq.sonora.core.EqualizerPreset.VOCAL) }) { Text("Voz") }
+                }
+                val frequencies = listOf("31", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
+                frequencies.forEachIndexed { index, frequency ->
+                    val gain = bandGains.getOrElse(index) { 0f }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(frequency, color = Muted, fontSize = 11.sp, modifier = Modifier.size(width = 34.dp, height = 20.dp))
+                        Slider(
+                            value = gain,
+                            onValueChange = { value ->
+                                bandGains = bandGains.toMutableList().also { it[index] = value }
+                            },
+                            onValueChangeFinished = { controller.setCurve(bandGains) },
+                            valueRange = -12f..12f,
+                            enabled = equalizer.on,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text("${gain.toInt()} dB", color = Color.White, fontSize = 10.sp, modifier = Modifier.size(width = 38.dp, height = 20.dp))
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Limitador anti-saturación", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = equalizer.limiter, onCheckedChange = { controller.setLimiter(it) }, enabled = equalizer.on)
+                }
+            }
+        }
+    }
+
+    val lyrics = controller?.lyricsPreferences
+    if (controller != null && lyrics != null) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("LETRAS Y KARAOKE", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Mostrar y buscar letras", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = lyrics.on, onCheckedChange = { controller.setLyricsEnabled(it) })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Resaltado karaoke por palabra", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = lyrics.karaoke, onCheckedChange = { controller.setKaraoke(it) }, enabled = lyrics.on)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Romanización", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = lyrics.romanized, onCheckedChange = { controller.setRomanizedLyrics(it) }, enabled = lyrics.on)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Preferir letras sincronizadas", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = lyrics.wordedFirst, onCheckedChange = { controller.setWordSyncedFirst(it) }, enabled = lyrics.on)
+                }
+                Text("Las letras, la sincronización y la romanización dependen de la fuente disponible para cada canción.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+        }
+    }
+
     Text("CUENTAS Y PRIVACIDAD", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
     Text("No es obligatorio vincular Google para abrir la aplicación. La búsqueda anónima depende de los servicios compatibles.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
     Text("Los datos de sesión y biblioteca se guardan en el almacenamiento privado de esta aplicación.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
+    }
 }
 
 private fun formatPlaybackTime(milliseconds: Long): String {
