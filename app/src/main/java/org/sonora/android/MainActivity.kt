@@ -50,6 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import org.sonorahq.sonora.core.SignInMethod
 
@@ -221,54 +223,68 @@ private fun HomeScreen(controller: CoreController?) {
 @Composable
 private fun YouTubeLoginPanel(controller: CoreController) {
     val loginUrl = controller.youtubeSignInUrl ?: return
-    Card(
-        colors = CardDefaults.cardColors(containerColor = SurfaceColor),
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth()
+
+    // Google sign-in needs the full available screen: the old fixed 390dp panel
+    // was too short on phones and the keyboard covered the email field.
+    Dialog(
+        onDismissRequest = { controller.cancelYouTubeSignIn() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("VINCULAR YOUTUBE MUSIC", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text(controller.youtubeSignInMessage, color = Muted, fontSize = 12.sp)
-            AndroidView(
-                modifier = Modifier.fillMaxWidth().height(390.dp),
-                factory = { context ->
-                    WebView(context).apply {
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        CookieManager.getInstance().setAcceptCookie(true)
-                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                        webChromeClient = WebChromeClient()
-                        var submitted = false
-                        webViewClient = object : WebViewClient() {
-                            override fun onPageFinished(view: WebView, url: String) {
-                                super.onPageFinished(view, url)
-                                if (submitted) return
-                                CookieManager.getInstance().flush()
-                                val cookies = CookieManager.getInstance().getCookie("https://music.youtube.com").orEmpty()
-                                val signedIn = cookies.contains("SAPISID=") || cookies.contains("__Secure-3PAPISID=")
-                                if (signedIn) {
-                                    submitted = true
-                                    controller.submitYouTubeCookies(cookies)
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Background
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("VINCULAR YOUTUBE MUSIC", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(controller.youtubeSignInMessage, color = Muted, fontSize = 12.sp)
+                AndroidView(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    factory = { context ->
+                        WebView(context).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.loadsImagesAutomatically = true
+                            isFocusable = true
+                            isFocusableInTouchMode = true
+                            CookieManager.getInstance().setAcceptCookie(true)
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                            webChromeClient = WebChromeClient()
+                            var submitted = false
+                            webViewClient = object : WebViewClient() {
+                                override fun onPageFinished(view: WebView, url: String) {
+                                    super.onPageFinished(view, url)
+                                    if (submitted) return
+                                    CookieManager.getInstance().flush()
+                                    val cookies = CookieManager.getInstance().getCookie("https://music.youtube.com").orEmpty()
+                                    val signedIn = cookies.contains("SAPISID=") || cookies.contains("__Secure-3PAPISID=")
+                                    if (signedIn) {
+                                        submitted = true
+                                        controller.submitYouTubeCookies(cookies)
+                                    }
                                 }
                             }
+                            loadUrl(loginUrl)
+                            requestFocus()
                         }
-                        loadUrl(loginUrl)
-                    }
-                },
-                update = { }
-            )
-            if (controller.youtubeAccountChoices.isNotEmpty()) {
-                Text("Seleccione la cuenta o canal:", color = Color.White, fontWeight = FontWeight.SemiBold)
-                controller.youtubeAccountChoices.forEach { choice ->
-                    Button(onClick = { controller.chooseYouTubeAccount(choice) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(choice.name + (choice.detail?.let { " · $it" } ?: ""))
+                    },
+                    update = { }
+                )
+                if (controller.youtubeAccountChoices.isNotEmpty()) {
+                    Text("Seleccione la cuenta o canal:", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    controller.youtubeAccountChoices.forEach { choice ->
+                        Button(onClick = { controller.chooseYouTubeAccount(choice) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(choice.name + (choice.detail?.let { " · $it" } ?: ""))
+                        }
                     }
                 }
+                Button(onClick = { controller.cancelYouTubeSignIn() }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Cancelar")
+                }
+                Text("La contraseña se introduce en la página de Google. Sonora recibe la cookie de sesión necesaria y la guarda localmente; no la envía a un servidor de Sonora.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
             }
-            Button(onClick = { controller.cancelYouTubeSignIn() }, modifier = Modifier.fillMaxWidth()) {
-                Text("Cancelar")
-            }
-            Text("La contraseña se introduce en la página de Google. Sonora recibe la cookie de sesión necesaria y la guarda localmente; no la envía a un servidor de Sonora.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         }
     }
 }
