@@ -351,6 +351,22 @@ private fun HomeScreen(controller: CoreController?) {
                                 Text(queued.track.artists, color = Muted, fontSize = 11.sp, maxLines = 1)
                             }
                             Text(
+                                "↑",
+                                color = if (index > 0) Accent else Muted.copy(alpha = 0.35f),
+                                fontSize = 17.sp,
+                                modifier = Modifier.clickable(enabled = index > 0) {
+                                    controller.moveUpcoming(index, index - 1)
+                                }.padding(horizontal = 5.dp)
+                            )
+                            Text(
+                                "↓",
+                                color = if (index < upcoming.size - 1) Accent else Muted.copy(alpha = 0.35f),
+                                fontSize = 17.sp,
+                                modifier = Modifier.clickable(enabled = index < upcoming.size - 1) {
+                                    controller.moveUpcoming(index, index + 1)
+                                }.padding(horizontal = 5.dp)
+                            )
+                            Text(
                                 "Quitar",
                                 color = Muted,
                                 fontSize = 10.sp,
