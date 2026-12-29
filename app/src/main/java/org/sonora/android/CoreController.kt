@@ -11,6 +11,10 @@ import org.sonorahq.sonora.model.NativeHost
 import org.sonorahq.sonora.core.Account
 import org.sonorahq.sonora.core.AccountChoice
 import org.sonorahq.sonora.core.EqualizerSound
+import org.sonorahq.sonora.core.EqualizerPreset
+import org.sonorahq.sonora.core.DownloadList
+import org.sonorahq.sonora.core.DownloadsUnderway
+import org.sonorahq.sonora.core.LyricsPreferences
 import org.sonorahq.sonora.core.Listener
 import org.sonorahq.sonora.core.LyricsAnswer
 import org.sonorahq.sonora.core.LyricsListener
@@ -53,6 +57,14 @@ class CoreController(context: Context) : Listener {
     var durationMs by mutableStateOf(0L)
     var queue by mutableStateOf<Queue?>(null)
     var equalizer by mutableStateOf<EqualizerSound?>(null)
+        private set
+    var lyricsPreferences by mutableStateOf<LyricsPreferences?>(null)
+        private set
+    var downloads by mutableStateOf<DownloadList?>(null)
+        private set
+    var downloadsUnderway by mutableStateOf<DownloadsUnderway?>(null)
+        private set
+    var downloadsProvider by mutableStateOf<String?>(null)
         private set
     var coverUrl by mutableStateOf<String?>(null)
         private set
@@ -102,6 +114,7 @@ class CoreController(context: Context) : Listener {
             services.clear()
             services.addAll(available)
             equalizer = instance.preferences().equalizer
+            lyricsPreferences = instance.lyricsPreferences()
             accounts.clear()
             accounts.addAll(kept)
             status = "Motor conectado · ${available.size} servicios disponibles"
@@ -362,6 +375,121 @@ class CoreController(context: Context) : Listener {
         }
     }
 
+    fun refreshPreferences() {
+        worker.execute {
+            runCatching {
+                val instance = engine ?: return@execute
+                equalizer = instance.preferences().equalizer
+                lyricsPreferences = instance.lyricsPreferences()
+            }.onFailure { error = it.message ?: "No se pudieron leer los ajustes." }
+        }
+    }
+
+    fun setCurve(gains: List<Float>) {
+        worker.execute {
+            runCatching {
+                engine?.drawCurve(gains.map { it.toDouble() }, true)
+                equalizer = engine?.preferences()?.equalizer
+            }.onFailure { error = it.message ?: "No se pudo aplicar el ecualizador gráfico." }
+        }
+    }
+
+    fun setEqualizerPreset(preset: EqualizerPreset) {
+        worker.execute {
+            runCatching {
+                engine?.playPreset(preset)
+                equalizer = engine?.preferences()?.equalizer
+            }.onFailure { error = it.message ?: "No se pudo aplicar el perfil de sonido." }
+        }
+    }
+
+    fun setLimiter(enabled: Boolean) {
+        worker.execute {
+            runCatching {
+                engine?.setLimiter(enabled)
+                equalizer = engine?.preferences()?.equalizer
+            }.onFailure { error = it.message ?: "No se pudo cambiar el limitador." }
+        }
+    }
+
+    fun setLyricsEnabled(enabled: Boolean) {
+        worker.execute {
+            runCatching {
+                engine?.setLyrics(enabled)
+                lyricsPreferences = engine?.lyricsPreferences()
+            }.onFailure { error = it.message ?: "No se pudo cambiar la configuración de letras." }
+        }
+    }
+
+    fun setKaraoke(enabled: Boolean) {
+        worker.execute {
+            runCatching {
+                engine?.setKaraoke(enabled)
+                lyricsPreferences = engine?.lyricsPreferences()
+            }.onFailure { error = it.message ?: "No se pudo cambiar el modo karaoke." }
+        }
+    }
+
+    fun setRomanizedLyrics(enabled: Boolean) {
+        worker.execute {
+            runCatching {
+                engine?.setRomanizedLyrics(enabled)
+                lyricsPreferences = engine?.lyricsPreferences()
+            }.onFailure { error = it.message ?: "No se pudo cambiar la romanización." }
+        }
+    }
+
+    fun setWordSyncedFirst(enabled: Boolean) {
+        worker.execute {
+            runCatching {
+                engine?.setWordedLyricsFirst(enabled)
+                lyricsPreferences = engine?.lyricsPreferences()
+            }.onFailure { error = it.message ?: "No se pudo cambiar la prioridad de letras." }
+        }
+    }
+
+    fun refreshDownloads(provider: String) {
+        worker.execute {
+            runCatching {
+                val instance = engine ?: return@execute
+                downloads = instance.downloads(provider)
+                downloadsUnderway = instance.downloadsUnderway(provider)
+                downloadsProvider = provider
+            }.onFailure { error = it.message ?: "No se pudieron cargar las descargas." }
+        }
+    }
+
+    fun removeDownloadedTrack(provider: String, trackId: String) {
+        worker.execute {
+            runCatching {
+                engine?.removeDownloadedTracks(provider, listOf(trackId))
+                val instance = engine ?: return@execute
+                downloads = instance.downloads(provider)
+                downloadsUnderway = instance.downloadsUnderway(provider)
+            }.onFailure { error = it.message ?: "No se pudo eliminar la descarga." }
+        }
+    }
+
+    fun retryDownloads(provider: String) {
+        worker.execute {
+            runCatching {
+                engine?.retryDownloads(provider)
+                val instance = engine ?: return@execute
+                downloadsUnderway = instance.downloadsUnderway(provider)
+            }.onFailure { error = it.message ?: "No se pudieron reintentar las descargas." }
+        }
+    }
+
+    fun cancelDownloads(provider: String) {
+        worker.execute {
+            runCatching {
+                engine?.cancelDownloads(provider)
+                val instance = engine ?: return@execute
+                downloadsUnderway = instance.downloadsUnderway(provider)
+            }.onFailure { error = it.message ?: "No se pudieron cancelar las descargas." }
+        }
+    }
+
     fun setEqualizer(enabled: Boolean) {
         worker.execute {
             runCatching {
@@ -474,6 +602,7 @@ class CoreController(context: Context) : Listener {
     private fun refreshAccounts() {
         val instance = engine ?: return
         runCatching { instance.preferences().equalizer }.onSuccess { equalizer = it }
+        runCatching { instance.lyricsPreferences() }.onSuccess { lyricsPreferences = it }
         runCatching { instance.accounts() }
             .onSuccess { latest ->
                 accounts.clear()
