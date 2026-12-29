@@ -581,7 +581,7 @@ private fun LibraryScreen(controller: CoreController?, localController: LocalAud
             }
         }
         localController?.let { local ->
-            local.current.value?.let { current ->
+            local.currentTrackState.value?.let { current ->
                 Text("REPRODUCIENDO · ${current.title}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text("${current.artist} · ${formatPlaybackTime(local.positionMs.value.toLong())} / ${formatPlaybackTime(local.durationMs.value.toLong())}", color = Muted, fontSize = 11.sp)
             }
@@ -597,7 +597,7 @@ private fun LibraryScreen(controller: CoreController?, localController: LocalAud
                         Text(track.title, color = Color.White, fontSize = 13.sp, maxLines = 1)
                         Text("${track.artist} · ${track.album}", color = Muted, fontSize = 11.sp, maxLines = 1)
                     }
-                    Text(if (localController.current.value?.id == track.id && localController.isPlaying.value) "▶" else "Play", color = Accent, fontSize = 12.sp)
+                    Text(if (localController.currentTrackState.value?.id == track.id && localController.isPlaying.value) "▶" else "Play", color = Accent, fontSize = 12.sp)
                 }
             }
         }
