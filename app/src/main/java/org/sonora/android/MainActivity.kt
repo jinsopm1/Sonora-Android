@@ -542,7 +542,7 @@ private fun LibraryScreen(controller: CoreController?, localController: LocalAud
     val importPlaylistLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && localController != null && playlistController != null) {
             playlistMessage = runCatching { playlistController.importM3u(uri, localController.tracks.toList()) }
-                .getOrElse { "No se pudo importar la lista: \${it.message ?: "error"}" }
+                .getOrElse { "No se pudo importar la lista: ${it.message ?: "error"}" }
         }
     }
     val exportPlaylistLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
@@ -550,8 +550,8 @@ private fun LibraryScreen(controller: CoreController?, localController: LocalAud
         if (uri != null && selected != null && playlistController != null) {
             playlistMessage = runCatching {
                 playlistController.exportM3u(uri, selected)
-                "Lista exportada: \${selected.name}"
-            }.getOrElse { "No se pudo exportar: \${it.message ?: "error"}" }
+                "Lista exportada: ${selected.name}"
+            }.getOrElse { "No se pudo exportar: ${it.message ?: "error"}" }
         }
         exportPlaylist = null
     }
@@ -617,7 +617,7 @@ private fun LibraryScreen(controller: CoreController?, localController: LocalAud
                     if (tracks.isEmpty()) playlistMessage = "Primero permita el acceso y cargue música local."
                     else {
                         playlistController?.create(playlistName, tracks)
-                        playlistMessage = "Playlist creada con \${tracks.size} canciones."
+                        playlistMessage = "Playlist creada con ${tracks.size} canciones."
                         playlistName = ""
                     }
                 },
@@ -633,11 +633,11 @@ private fun LibraryScreen(controller: CoreController?, localController: LocalAud
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(playlist.name, color = Color.White, fontSize = 13.sp, maxLines = 1)
-                    Text("\${playlist.tracks.size} canciones", color = Muted, fontSize = 11.sp)
+                    Text("${playlist.tracks.size} canciones", color = Muted, fontSize = 11.sp)
                 }
                 Button(onClick = {
                     exportPlaylist = playlist.copy(tracks = playlist.tracks.mapNotNull { saved -> localController?.tracks?.firstOrNull { it.id == saved.id } })
-                    exportPlaylistLauncher.launch("\${playlist.name}.m3u")
+                    exportPlaylistLauncher.launch("${playlist.name}.m3u")
                 }) { Text("Exportar") }
                 Text("×", color = Muted, fontSize = 20.sp, modifier = Modifier.clickable {
                     playlistController?.delete(playlist.id)
@@ -648,7 +648,7 @@ private fun LibraryScreen(controller: CoreController?, localController: LocalAud
                 val actual = localController?.tracks?.firstOrNull { it.id == saved.id }
                 if (actual != null) {
                     Text(
-                        "   \${actual.title} · \${actual.artist}",
+                        "   ${actual.title} · ${actual.artist}",
                         color = Muted,
                         fontSize = 11.sp,
                         modifier = Modifier.fillMaxWidth().clickable { localController?.play(actual) }.padding(vertical = 4.dp)
