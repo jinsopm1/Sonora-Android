@@ -52,7 +52,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -231,8 +234,29 @@ private fun HomeScreen(controller: CoreController?) {
                     ) {
                         items(controller.lyricsLines.size) { index ->
                             val line = controller.lyricsLines[index]
+                            val activeWord = line.words.indexOfLast {
+                                it.startMs.toLong() <= controller.positionMs
+                            }
+                            val karaokeText = if (line.words.isNotEmpty()) {
+                                buildAnnotatedString {
+                                    line.words.forEachIndexed { wordIndex, word ->
+                                        withStyle(
+                                            SpanStyle(
+                                                color = if (index == active && wordIndex == activeWord) Accent
+                                                    else if (index == active) Color.White else Muted,
+                                                fontWeight = if (index == active && wordIndex == activeWord) FontWeight.ExtraBold
+                                                    else if (index == active) FontWeight.Bold else FontWeight.Medium
+                                            )
+                                        ) {
+                                            append(word.text)
+                                        }
+                                    }
+                                }
+                            } else {
+                                buildAnnotatedString { append(line.text) }
+                            }
                             Text(
-                                line.text,
+                                karaokeText,
                                 modifier = Modifier.clickable {
                                     controller.seekTo(line.startMs.toLong())
                                 },
@@ -242,6 +266,14 @@ private fun HomeScreen(controller: CoreController?) {
                                 lineHeight = 29.sp
                             )
                             line.under?.let { Text(it.text, color = Muted, fontSize = 12.sp) }
+                            line.backing.forEach { voice ->
+                                Text(
+                                    voice.text,
+                                    color = if (index == active) Accent.copy(alpha = 0.8f) else Muted,
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp
+                                )
+                            }
                         }
                     }
                 } else {
