@@ -75,18 +75,17 @@ class LocalAudioController(context: Context) {
     }
 
     fun play(track: LocalAudioTrack) {
-        val index = tracks.indexOfFirst { it.id == track.id }
-        currentIndex = index
+        currentIndex = tracks.indexOfFirst { it.id == track.id }
         runCatching {
             player?.release()
             player = MediaPlayer().apply {
                 setDataSource(app, track.uri)
                 setOnPreparedListener {
                     it.start()
-                    current.value = track
-                    isPlaying.value = true
-                    durationMs.value = it.duration
-                    positionMs.value = 0
+                    this@LocalAudioController.current.value = track
+                    this@LocalAudioController.isPlaying.value = true
+                    this@LocalAudioController.durationMs.value = it.duration
+                    this@LocalAudioController.positionMs.value = 0
                 }
                 setOnCompletionListener { next() }
                 setOnErrorListener { _, what, extra ->
