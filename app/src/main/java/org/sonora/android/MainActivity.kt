@@ -558,9 +558,11 @@ private fun LibraryScreen(controller: CoreController?, localController: LocalAud
                 Button(onClick = { localController?.next() }) { Text("Siguiente") }
             }
         }
-        localController?.current?.value?.let { current ->
-            Text("REPRODUCIENDO · ${current.title}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text("${current.artist} · ${formatPlaybackTime(localController.positionMs.value.toLong())} / ${formatPlaybackTime(localController.durationMs.value.toLong())}", color = Muted, fontSize = 11.sp)
+        localController?.let { local ->
+            local.current.value?.let { current ->
+                Text("REPRODUCIENDO · ${current.title}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("${current.artist} · ${formatPlaybackTime(local.positionMs.value.toLong())} / ${formatPlaybackTime(local.durationMs.value.toLong())}", color = Muted, fontSize = 11.sp)
+            }
         }
         if (hasAudioPermission && localController != null) {
             localController.tracks.take(100).forEach { track ->
