@@ -148,7 +148,8 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
                     1 -> SearchScreen(controller)
                     2 -> LibraryScreen(controller, localController, playlistController)
                     else -> SettingsScreen(controller, playerOverlayAlpha, { playerOverlayAlpha = it }, {
-                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) spectrum.start()
+                        if (spectrum.message.value == "Espectro de audio activo") spectrum.stop()
+                        else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) spectrum.start()
                         else spectrumPermission.launch(Manifest.permission.RECORD_AUDIO)
                     }, spectrum.message.value)
                 }
@@ -761,7 +762,7 @@ private fun SettingsScreen(controller: CoreController?, overlayAlpha: Float, onO
             HorizontalDivider(color = Color(0xFF34423A))
             Text("VISUALIZADOR DE FRECUENCIAS", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(spectrumStatus, color = Muted, fontSize = 11.sp)
-            Button(onClick = onEnableSpectrum, modifier = Modifier.fillMaxWidth()) { Text("ACTIVAR ESPECTRO DE AUDIO") }
+            Button(onClick = onEnableSpectrum, modifier = Modifier.fillMaxWidth()) { Text(if (spectrumStatus == "Espectro de audio activo") "DESACTIVAR ESPECTRO" else "ACTIVAR ESPECTRO DE AUDIO") }
             Text("Usa la captura FFT del audio de salida de Android. Requiere permiso de micrófono del sistema; no se graba ni almacena audio. Algunos dispositivos bloquean la captura del audio global.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         }
     }
