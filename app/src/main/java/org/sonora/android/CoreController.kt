@@ -260,7 +260,54 @@ class CoreController(context: Context) : Listener {
         }
     }
 
-    private fun loadTrackDetails(track: Track) {\n        val key = "${track.provider}:${track.id}"\n        if (lyricsTrackKey == key) return\n        lyricsTrackKey = key\n        lyricsLines = emptyList()\n        lyricsSource = ""\n        lyricsStatus = "Buscando letras…"\n        coverUrl = track.cover?.let { original ->\n            runCatching { engine?.coverLarge(track.provider, original) ?: original }.getOrNull()\n        }\n        worker.execute {\n            val instance = engine ?: return@execute\n            runCatching {\n                runBlocking {\n                    instance.lyrics(track.provider, track.id, object : LyricsListener {\n                        override fun early(answer: LyricsAnswer) { applyLyrics(answer) }\n                    })\n                }\n            }.onFailure { failure ->\n                android.os.Handler(android.os.Looper.getMainLooper()).post {\n                    if (lyricsTrackKey == key) lyricsStatus = "No se pudieron cargar las letras."\n                }\n                Log.i(TAG, "No se encontraron letras para ${track.name}", failure)\n            }.onSuccess { answer -> applyLyrics(answer) }\n        }\n    }\n\n    private fun applyLyrics(answer: LyricsAnswer) {\n        android.os.Handler(android.os.Looper.getMainLooper()).post {\n            when (answer) {\n                is LyricsAnswer.Found -> {\n                    lyricsLines = answer.lyrics.lines\n                    lyricsSource = answer.lyrics.source\n                    lyricsStatus = if (answer.lyrics.synced) "Letras sincronizadas" else "Letras disponibles · sin sincronización"\n                }\n                LyricsAnswer.Instrumental -> { lyricsLines = emptyList(); lyricsStatus = "Esta canción es instrumental." }\n                LyricsAnswer.Missing -> { lyricsLines = emptyList(); lyricsStatus = "No hay letras disponibles para esta canción." }\n            }\n        }\n    }\n\n    fun togglePlay() {
+    private fun loadTrackDetails(track: Track) {
+        val key = "${track.provider}:${track.id}"
+        if (lyricsTrackKey == key) return
+        lyricsTrackKey = key
+        lyricsLines = emptyList()
+        lyricsSource = ""
+        lyricsStatus = "Buscando letras…"
+        coverUrl = track.cover?.let { original ->
+            runCatching { engine?.coverLarge(track.provider, original) ?: original }.getOrNull()
+        }
+        worker.execute {
+            val instance = engine ?: return@execute
+            runCatching {
+                runBlocking {
+                    instance.lyrics(track.provider, track.id, object : LyricsListener {
+                        override fun early(answer: LyricsAnswer) { applyLyrics(answer) }
+                    })
+                }
+            }.onFailure { failure ->
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    if (lyricsTrackKey == key) lyricsStatus = "No se pudieron cargar las letras."
+                }
+                Log.i(TAG, "No se encontraron letras para ${track.name}", failure)
+            }.onSuccess { answer -> applyLyrics(answer) }
+        }
+    }
+
+    private fun applyLyrics(answer: LyricsAnswer) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            when (answer) {
+                is LyricsAnswer.Found -> {
+                    lyricsLines = answer.lyrics.lines
+                    lyricsSource = answer.lyrics.source
+                    lyricsStatus = if (answer.lyrics.synced) "Letras sincronizadas" else "Letras disponibles · sin sincronización"
+                }
+                LyricsAnswer.Instrumental -> {
+                    lyricsLines = emptyList()
+                    lyricsStatus = "Esta canción es instrumental."
+                }
+                LyricsAnswer.Missing -> {
+                    lyricsLines = emptyList()
+                    lyricsStatus = "No hay letras disponibles para esta canción."
+                }
+            }
+        }
+    }
+
+    fun togglePlay() {
         worker.execute {
             runCatching { engine?.togglePlay() }
                 .onFailure { error = it.message }
