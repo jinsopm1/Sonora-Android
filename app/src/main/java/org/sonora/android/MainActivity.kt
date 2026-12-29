@@ -147,7 +147,10 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
                     0 -> HomeScreen(controller) { showImmersivePlayer = true }
                     1 -> SearchScreen(controller)
                     2 -> LibraryScreen(controller, localController, playlistController)
-                    else -> SettingsScreen(controller, playerOverlayAlpha, { playerOverlayAlpha = it }, {\n                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) spectrum.start()\n                        else spectrumPermission.launch(Manifest.permission.RECORD_AUDIO)\n                    }, spectrum.message.value)
+                    else -> SettingsScreen(controller, playerOverlayAlpha, { playerOverlayAlpha = it }, {
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) spectrum.start()
+                        else spectrumPermission.launch(Manifest.permission.RECORD_AUDIO)
+                    }, spectrum.message.value)
                 }
 
                 if (controller?.youtubeSignInUrl != null) {
