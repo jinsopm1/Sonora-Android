@@ -228,6 +228,27 @@ private fun HomeScreen(controller: CoreController?) {
                         Text(if (controller.playback?.shuffle == true) "Activado" else "Desactivado")
                     }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("REPETIR", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = {
+                        val nextRepeat = when (controller.playback?.repeat?.name) {
+                            "OFF" -> org.sonorahq.sonora.core.Repeat.ALL
+                            "ALL" -> org.sonorahq.sonora.core.Repeat.ONE
+                            else -> org.sonorahq.sonora.core.Repeat.OFF
+                        }
+                        controller.setRepeat(nextRepeat)
+                    }) {
+                        Text(controller.playback?.repeat?.name?.lowercase() ?: "off")
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("AUTOREPRODUCCIÓN", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = { controller.setAutoplay(controller.playback?.autoplay != true) }) {
+                        Text(if (controller.playback?.autoplay == true) "Activada" else "Desactivada")
+                    }
+                }
 
                 HorizontalDivider(color = Color(0xFF34423A))
                 Row(verticalAlignment = Alignment.CenterVertically) {
