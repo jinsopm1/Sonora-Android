@@ -19,6 +19,7 @@ import org.sonorahq.sonora.core.Playback
 import org.sonorahq.sonora.core.PlayerNotice
 import org.sonorahq.sonora.core.Problem
 import org.sonorahq.sonora.core.Queue
+import org.sonorahq.sonora.core.Repeat
 import org.sonorahq.sonora.core.Service
 import org.sonorahq.sonora.core.SearchResults
 import org.sonorahq.sonora.core.SearchSink
@@ -411,6 +412,20 @@ class CoreController(context: Context) : Listener {
         worker.execute {
             runCatching { engine?.clearUpcoming() }
                 .onFailure { error = it.message ?: "No se pudo vaciar la cola." }
+        }
+    }
+
+    fun setRepeat(repeat: Repeat) {
+        worker.execute {
+            runCatching { engine?.setRepeat(repeat) }
+                .onFailure { error = it.message ?: "No se pudo cambiar la repetición." }
+        }
+    }
+
+    fun setAutoplay(enabled: Boolean) {
+        worker.execute {
+            runCatching { engine?.setAutoplay(enabled) }
+                .onFailure { error = it.message ?: "No se pudo cambiar la reproducción automática." }
         }
     }
 
