@@ -34,7 +34,6 @@ fun ImmersivePlayer(
     controller: CoreController,
     overlayAlpha: Float,
     spectrum: AudioSpectrumController,
-    overlayAlpha: Float,
     onOverlayAlpha: (Float) -> Unit,
     onToggleSpectrum: () -> Unit,
     isSaved: Boolean,
