@@ -55,7 +55,7 @@ fun ImmersivePlayer(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Box(Modifier.fillMaxSize().background(Color(0xFF080B09))) {
+        Box(Modifier.fillMaxSize().background(Color(0xFF0A0A0A))) {
             if (track != null) {
                 AsyncImage(
                     model = controller.coverUrl ?: track.cover,
@@ -66,7 +66,7 @@ fun ImmersivePlayer(
             }
             Box(Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    listOf(Color.Black.copy(alpha = 0.50f), Color.Black.copy(alpha = 1f - overlayAlpha), Color.Black.copy(alpha = 0.97f))
+                    listOf(Color.Black.copy(alpha = (1f - overlayAlpha) * 0.28f), Color.Black.copy(alpha = (1f - overlayAlpha) * 0.48f), Color.Black.copy(alpha = (1f - overlayAlpha) * 0.68f))
                 )
             ))
             Column(
@@ -95,7 +95,7 @@ fun ImmersivePlayer(
                     )
                     Spacer(Modifier.height(14.dp))
                     Text(track.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(track.artists, color = Color.White.copy(alpha = 0.72f), fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f)); IconButton(onClick = onToggleSaved) { Text(if (isSaved) "♥" else "♡", color = if (isSaved) Color(0xFFFF6B81) else Color.White, fontSize = 28.sp) } }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(track.artists, color = Color.White.copy(alpha = 0.72f), fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f)); IconButton(onClick = onToggleSaved) { Text(if (isSaved) "♥" else "♡", color = if (isSaved) Color(0xFFE56B75) else Color.White, fontSize = 28.sp) } }
                 } else {
                     Text("No hay una canción reproduciéndose", color = Color.White, fontSize = 18.sp)
                 }
@@ -109,8 +109,9 @@ fun ImmersivePlayer(
                 if (showSettings) {
                     Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("CONFIGURACIÓN DEL REPRODUCTOR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Text("Visibilidad de portada · ${(overlayAlpha * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
-                        Slider(value = overlayAlpha, onValueChange = onOverlayAlpha, valueRange = 0.35f..0.95f)
+                        Text("Transparencia del fondo · ${(overlayAlpha * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
+                        Slider(value = overlayAlpha.coerceIn(0.01f, 1f), onValueChange = { onOverlayAlpha(it.coerceIn(0.01f, 1f)) }, valueRange = 0.01f..1f, steps = 98)
+                        Text("1 % · Fondo oscuro                         100 % · Fondo visible", color = Color.White.copy(alpha = 0.68f), fontSize = 10.sp)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Ondas sonoras", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp); Button(onClick = onToggleSpectrum) { Text(if (spectrum.message.value.startsWith("Espectro activo")) "Apagar" else "Activar") } }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Aleatorio", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp); Switch(checked = controller.playback?.shuffle == true, onCheckedChange = { controller.setShuffle(it) }) }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Repetición", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp); Button(onClick = { val next = when (controller.playback?.repeat?.name) { "OFF" -> org.sonorahq.sonora.core.Repeat.ALL; "ALL" -> org.sonorahq.sonora.core.Repeat.ONE; else -> org.sonorahq.sonora.core.Repeat.OFF }; controller.setRepeat(next) }) { Text(when (controller.playback?.repeat?.name) { "ALL" -> "Lista"; "ONE" -> "Una canción"; else -> "Normal" }) } }
@@ -139,7 +140,7 @@ fun ImmersivePlayer(
                                     if (line.words.isNotEmpty()) {
                                         line.words.forEachIndexed { wordIndex, word ->
                                             withStyle(SpanStyle(
-                                                color = if (index == activeLine && wordIndex <= activeWord) Color(0xFFC9F5B8)
+                                                color = if (index == activeLine && wordIndex <= activeWord) Color(0xFFD9A323)
                                                     else if (index == activeLine) Color.White else Color.White.copy(alpha = 0.50f),
                                                 fontWeight = if (index == activeLine) FontWeight.Bold else FontWeight.Medium
                                             )) { append(word.text) }
