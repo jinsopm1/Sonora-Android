@@ -113,6 +113,7 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
     val uiPrefs = remember { context.getSharedPreferences("sonora_ui", android.content.Context.MODE_PRIVATE) }
     var playerOverlayAlpha by remember { mutableFloatStateOf(uiPrefs.getFloat("player_overlay_alpha", 0.76f)) }
     var showImmersivePlayer by remember { mutableStateOf(false) }
+    var likedTrackKeys by remember { mutableStateOf(setOf<String>()) }
     val recentTracks = remember { androidx.compose.runtime.mutableStateListOf<org.sonorahq.sonora.core.Track>() }
     LaunchedEffect(controller?.playback?.track?.id) {
         if (recentTracks.isNotEmpty()) {
@@ -199,9 +200,11 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
         }
     }
     if (showImmersivePlayer && controller != null) {
+        val activeTrack = controller.playback?.track
+        val activeKey = activeTrack?.let { it.provider + ":" + it.id }
         ImmersivePlayer(controller, playerOverlayAlpha, spectrum, playerOverlayAlpha, { playerOverlayAlpha = it }, {
             if (spectrum.message.value.startsWith("Espectro activo")) spectrum.stop() else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) spectrum.start() else spectrumPermission.launch(Manifest.permission.RECORD_AUDIO)
-        }, false, {}, { showImmersivePlayer = false })
+        }, activeKey != null && activeKey in likedTrackKeys, { if (activeKey != null) likedTrackKeys = if (activeKey in likedTrackKeys) likedTrackKeys - activeKey else likedTrackKeys + activeKey }, { showImmersivePlayer = false })
     }
 }
 
