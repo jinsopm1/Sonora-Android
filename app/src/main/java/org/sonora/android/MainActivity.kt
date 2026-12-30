@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -75,10 +76,19 @@ import kotlinx.coroutines.delay
 import coil.compose.AsyncImage
 import org.sonorahq.sonora.core.SignInMethod
 
-private val Background = Color(0xFF101311)
-private val SurfaceColor = Color(0xFF1A211D)
-private val Accent = Color(0xFFB7D7B0)
-private val Muted = Color(0xFFB7C1BA)
+private val Background = Color(0xFF0A0A0A)
+private val SurfaceColor = Color(0xFF171A18)
+private val Accent = Color(0xFFD9A323)
+private val Muted = Color(0xFFB8B2A5)
+private val SonoraColorScheme = darkColorScheme(
+    primary = Accent,
+    onPrimary = Background,
+    secondary = Color(0xFFD9A323),
+    background = Background,
+    surface = SurfaceColor,
+    onSurface = Color(0xFFF3EBDD),
+    onBackground = Color(0xFFF3EBDD)
+)
 
 class MainActivity : ComponentActivity() {
     private var controller: CoreController? = null
@@ -91,7 +101,7 @@ class MainActivity : ComponentActivity() {
         localController = LocalAudioController(applicationContext)
         playlistController = LocalPlaylistController(applicationContext)
         setContent {
-            MaterialTheme {
+            MaterialTheme(colorScheme = SonoraColorScheme) {
                 SonoraApp(controller = controller, localController = localController, playlistController = playlistController)
             }
         }
@@ -111,7 +121,7 @@ class MainActivity : ComponentActivity() {
 private fun SonoraApp(controller: CoreController?, localController: LocalAudioController?, playlistController: LocalPlaylistController?) {
     val context = LocalContext.current
     val uiPrefs = remember { context.getSharedPreferences("sonora_ui", android.content.Context.MODE_PRIVATE) }
-    var playerOverlayAlpha by remember { mutableFloatStateOf(uiPrefs.getFloat("player_overlay_alpha", 0.76f)) }
+    var playerOverlayAlpha by remember { mutableFloatStateOf(uiPrefs.getFloat("player_overlay_alpha", 0.60f)) }
     var showImmersivePlayer by remember { mutableStateOf(false) }
     val likedPrefs = remember { context.getSharedPreferences("sonora_liked_tracks", android.content.Context.MODE_PRIVATE) }
     var likedTrackKeys by remember { mutableStateOf(likedPrefs.getStringSet("keys", emptySet())?.toSet() ?: emptySet()) }
@@ -772,9 +782,9 @@ private fun SettingsScreen(controller: CoreController?, overlayAlpha: Float, onO
     Card(colors = CardDefaults.cardColors(containerColor = SurfaceColor), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("APARIENCIA DEL REPRODUCTOR", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text("Visibilidad de portada · ${(overlayAlpha * 100).toInt()}%", color = Color.White, fontSize = 13.sp)
-            Slider(value = overlayAlpha, onValueChange = onOverlayAlpha, valueRange = 0.35f..0.95f)
-            Text("Ajusta cuánto se ve la portada detrás del reproductor. El cambio se guarda en este teléfono.", color = Muted, fontSize = 11.sp)
+            Text("Transparencia del fondo · ${(overlayAlpha * 100).toInt()}%", color = Color.White, fontSize = 13.sp)
+            Slider(value = overlayAlpha.coerceIn(0.01f, 1f), onValueChange = { onOverlayAlpha(it.coerceIn(0.01f, 1f)) }, valueRange = 0.01f..1f, steps = 98)
+            Text("Ajuste continuo de 1 a 100 %. El fondo se actualiza al mover el control y la preferencia queda guardada en este teléfono.", color = Muted, fontSize = 11.sp)
             HorizontalDivider(color = Color(0xFF34423A))
             Text("VISUALIZADOR DE FRECUENCIAS", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(spectrumStatus, color = Muted, fontSize = 11.sp)
