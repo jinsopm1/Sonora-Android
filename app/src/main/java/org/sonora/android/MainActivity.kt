@@ -113,7 +113,9 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
     val uiPrefs = remember { context.getSharedPreferences("sonora_ui", android.content.Context.MODE_PRIVATE) }
     var playerOverlayAlpha by remember { mutableFloatStateOf(uiPrefs.getFloat("player_overlay_alpha", 0.76f)) }
     var showImmersivePlayer by remember { mutableStateOf(false) }
-    var likedTrackKeys by remember { mutableStateOf(setOf<String>()) }
+    val likedPrefs = remember { context.getSharedPreferences("sonora_liked_tracks", android.content.Context.MODE_PRIVATE) }
+    var likedTrackKeys by remember { mutableStateOf(likedPrefs.getStringSet("keys", emptySet())?.toSet() ?: emptySet()) }
+    LaunchedEffect(likedTrackKeys) { likedPrefs.edit().putStringSet("keys", likedTrackKeys).apply() }
     var likedTrackKeys by remember { mutableStateOf(setOf<String>()) }
     val recentTracks = remember { androidx.compose.runtime.mutableStateListOf<org.sonorahq.sonora.core.Track>() }
     LaunchedEffect(controller?.playback?.track?.id) {
