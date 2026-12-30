@@ -113,6 +113,33 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
     val uiPrefs = remember { context.getSharedPreferences("sonora_ui", android.content.Context.MODE_PRIVATE) }
     var playerOverlayAlpha by remember { mutableFloatStateOf(uiPrefs.getFloat("player_overlay_alpha", 0.76f)) }
     var showImmersivePlayer by remember { mutableStateOf(false) }
+    val recentTracks = remember { androidx.compose.runtime.mutableStateListOf<org.sonorahq.sonora.core.Track>() }
+    LaunchedEffect(controller?.playback?.track?.id) {
+        if (recentTracks.isNotEmpty()) {
+        Card(colors = CardDefaults.cardColors(containerColor = SurfaceColor), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("ESCUCHADAS RECIENTEMENTE", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                recentTracks.take(8).forEach { recent ->
+                    Row(modifier = Modifier.fillMaxWidth().clickable { controller?.play(recent) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        AsyncImage(model = recent.cover, contentDescription = "Portada de la canción", modifier = Modifier.size(48.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(recent.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(recent.artists, color = Muted, fontSize = 11.sp, maxLines = 1)
+                        }
+                        Text("▶", color = Accent, fontSize = 14.sp)
+                    }
+                }
+            }
+        }
+    }
+    controller?.playback?.track?.let { track ->
+            if (recentTracks.firstOrNull()?.id != track.id) {
+                recentTracks.removeAll { it.id == track.id }
+                recentTracks.add(0, track)
+                while (recentTracks.size > 12) recentTracks.removeAt(recentTracks.lastIndex)
+            }
+        }
+    }
     val spectrum = remember { AudioSpectrumController() }
     val spectrumPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) spectrum.start()
@@ -144,11 +171,11 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
                 }
 
                 when (selectedTab) {
-                    0 -> HomeScreen(controller) { showImmersivePlayer = true }
+                    0 -> HomeScreen(controller, recentTracks) { showImmersivePlayer = true }
                     1 -> SearchScreen(controller)
                     2 -> LibraryScreen(controller, localController, playlistController)
                     else -> SettingsScreen(controller, playerOverlayAlpha, { playerOverlayAlpha = it }, {
-                        if (spectrum.message.value == "Espectro de audio activo") spectrum.stop()
+                        if (spectrum.message.value.startsWith("Espectro activo")) spectrum.stop()
                         else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) spectrum.start()
                         else spectrumPermission.launch(Manifest.permission.RECORD_AUDIO)
                     }, spectrum.message.value)
@@ -177,7 +204,7 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
 }
 
 @Composable
-private fun HomeScreen(controller: CoreController?, onOpenPlayer: () -> Unit) {
+private fun HomeScreen(controller: CoreController?, recentTracks: List<org.sonorahq.sonora.core.Track>, onOpenPlayer: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = SurfaceColor),
         shape = RoundedCornerShape(22.dp),
@@ -756,14 +783,14 @@ private fun SettingsScreen(controller: CoreController?, overlayAlpha: Float, onO
     Card(colors = CardDefaults.cardColors(containerColor = SurfaceColor), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("APARIENCIA DEL REPRODUCTOR", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text("Transparencia del fondo · ${(overlayAlpha * 100).toInt()}%", color = Color.White, fontSize = 13.sp)
+            Text("Visibilidad de portada · ${(overlayAlpha * 100).toInt()}%", color = Color.White, fontSize = 13.sp)
             Slider(value = overlayAlpha, onValueChange = onOverlayAlpha, valueRange = 0.35f..0.95f)
-            Text("El cambio se guarda en este teléfono y se aplica al abrir el reproductor inmersivo.", color = Muted, fontSize = 11.sp)
+            Text("Ajusta cuánto se ve la portada detrás del reproductor. El cambio se guarda en este teléfono.", color = Muted, fontSize = 11.sp)
             HorizontalDivider(color = Color(0xFF34423A))
             Text("VISUALIZADOR DE FRECUENCIAS", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(spectrumStatus, color = Muted, fontSize = 11.sp)
-            Button(onClick = onEnableSpectrum, modifier = Modifier.fillMaxWidth()) { Text(if (spectrumStatus == "Espectro de audio activo") "DESACTIVAR ESPECTRO" else "ACTIVAR ESPECTRO DE AUDIO") }
-            Text("Usa la captura FFT del audio de salida de Android. Requiere permiso de micrófono del sistema; no se graba ni almacena audio. Algunos dispositivos bloquean la captura del audio global.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+            Button(onClick = onEnableSpectrum, modifier = Modifier.fillMaxWidth()) { Text(if (spectrumStatus.startsWith("Espectro activo")) "DESACTIVAR ESPECTRO" else "ACTIVAR ESPECTRO DE AUDIO") }
+            Text("Captura el sonido ambiente con el micrófono y calcula 48 bandas. No guarda ni transmite audio. Para que reaccione, reproduce música por el altavoz y concede el permiso de micrófono; con auriculares puede no captar el sonido.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         }
     }
     Text("ESTADO DEL MOTOR", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
