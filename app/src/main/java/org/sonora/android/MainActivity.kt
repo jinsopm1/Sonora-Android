@@ -172,7 +172,7 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
 
                 when (selectedTab) {
                     0 -> HomeScreen(controller, recentTracks) { showImmersivePlayer = true }
-                    1 -> SearchScreen(controller)
+                    1 -> SearchScreen(controller) { showImmersivePlayer = true }
                     2 -> LibraryScreen(controller, localController, playlistController)
                     else -> SettingsScreen(controller, playerOverlayAlpha, { playerOverlayAlpha = it }, {
                         if (spectrum.message.value.startsWith("Espectro activo")) spectrum.stop()
@@ -545,7 +545,7 @@ private fun YouTubeLoginPanel(controller: CoreController) {
 }
 
 @Composable
-private fun SearchScreen(controller: CoreController?) {
+private fun SearchScreen(controller: CoreController?, onOpenPlayer: () -> Unit) {
     var query by remember { androidx.compose.runtime.mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("BUSCAR EN TUS SERVICIOS", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -554,16 +554,24 @@ private fun SearchScreen(controller: CoreController?) {
         Text(controller?.searchMessage ?: "El motor se está iniciando…", color = Muted, fontSize = 12.sp)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(controller?.searchResults ?: emptyList(), key = { "${it.provider}:${it.id}" }) { track ->
-                Row(modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(14.dp)).padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(14.dp))
+                        .clickable(enabled = track.playable) { controller?.play(track); onOpenPlayer() }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    AsyncImage(model = track.cover, contentDescription = "Portada", modifier = Modifier.size(58.dp).clip(RoundedCornerShape(8.dp)))
                     Column(Modifier.weight(1f)) {
-                        Text(track.name, color = Color.White, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Text(track.name, color = Color.White, fontWeight = FontWeight.Medium, maxLines = 2)
                         Text(track.artists, color = Muted, fontSize = 12.sp, maxLines = 1)
                     }
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Button(onClick = { controller?.play(track) }, enabled = track.playable) { Text("Play") }
-                        Button(onClick = { controller?.download(track) }, enabled = track.playable) { Text("Descargar") }
+                        Text("▶", color = Accent, fontSize = 20.sp)
+                        Text("Descargar", color = Muted, fontSize = 10.sp, modifier = Modifier.clickable { controller?.download(track) })
                     }
                 }
+
             }
         }
         controller?.downloadMessage?.takeIf { it.isNotBlank() }?.let {
