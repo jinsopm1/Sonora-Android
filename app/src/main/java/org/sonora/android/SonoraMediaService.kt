@@ -21,6 +21,13 @@ import android.support.v4.media.session.PlaybackStateCompat
  * The Sonora Rust engine remains the playback owner; callbacks bridge system controls to it.
  */
 class SonoraMediaService : Service() {
+    data class Controls(
+        val play: (() -> Unit)? = null,
+        val pause: (() -> Unit)? = null,
+        val next: (() -> Unit)? = null,
+        val previous: (() -> Unit)? = null,
+        val stop: (() -> Unit)? = null
+    )
     private var session: MediaSessionCompat? = null
     private var title: String = "Sonora"
     private var artist: String = "Reproduciendo música"
@@ -168,13 +175,6 @@ class SonoraMediaService : Service() {
         private const val EXTRA_DURATION = "duration"
         private const val EXTRA_POSITION = "position"
 
-        data class Controls(
-            val play: (() -> Unit)? = null,
-            val pause: (() -> Unit)? = null,
-            val next: (() -> Unit)? = null,
-            val previous: (() -> Unit)? = null,
-            val stop: (() -> Unit)? = null
-        )
         @Volatile var callbacks: Controls? = null
 
         fun publish(context: Context, title: String, artist: String, cover: String?, playing: Boolean, duration: Long, position: Long) {
