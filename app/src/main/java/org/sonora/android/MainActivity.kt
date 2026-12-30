@@ -187,6 +187,21 @@ private fun HomeScreen(controller: CoreController?, recentTracks: List<org.sonor
         }
     }
 
+    if (recentTracks.isNotEmpty()) {
+        Card(colors = CardDefaults.cardColors(containerColor = SurfaceColor), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("ESCUCHADAS RECIENTEMENTE", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                recentTracks.take(6).forEach { recent ->
+                    Row(modifier = Modifier.fillMaxWidth().clickable { controller?.play(recent); onOpenPlayer() }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        AsyncImage(model = recent.cover, contentDescription = "Portada", modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)))
+                        Column(Modifier.weight(1f)) { Text(recent.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1); Text(recent.artists, color = Muted, fontSize = 11.sp, maxLines = 1) }
+                        Text("▶", color = Accent, fontSize = 14.sp)
+                    }
+                }
+            }
+        }
+    }
+
     controller?.playback?.track?.let { track ->
         var scrubPosition by remember(track.id) { mutableFloatStateOf(controller.positionMs.toFloat()) }
         var scrubbing by remember(track.id) { mutableStateOf(false) }
