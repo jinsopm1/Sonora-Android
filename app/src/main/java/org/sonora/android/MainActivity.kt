@@ -98,6 +98,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         controller = CoreController(applicationContext)
+        SonoraMediaService.callbacks = SonoraMediaService.Controls(
+            play = { controller?.togglePlay() },
+            pause = { controller?.togglePlay() },
+            next = { controller?.next() },
+            previous = { controller?.previous() },
+            stop = { controller?.togglePlay() }
+        )
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4108)
+        }
         localController = LocalAudioController(applicationContext)
         playlistController = LocalPlaylistController(applicationContext)
         setContent {
@@ -127,6 +137,20 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
     var likedTrackKeys by remember { mutableStateOf(likedPrefs.getStringSet("keys", emptySet())?.toSet() ?: emptySet()) }
     LaunchedEffect(likedTrackKeys) { likedPrefs.edit().putStringSet("keys", likedTrackKeys).apply() }
     val recentTracks = remember { androidx.compose.runtime.mutableStateListOf<org.sonorahq.sonora.core.Track>() }
+    LaunchedEffect(controller?.playback?.track?.id, controller?.playback?.status, controller?.durationMs, controller?.coverUrl) {
+        val track = controller?.playback?.track
+        if (track != null) {
+            SonoraMediaService.publish(
+                context = context,
+                title = track.name,
+                artist = track.artists,
+                cover = controller.coverUrl ?: track.cover,
+                playing = controller.playback?.status?.name == "PLAYING",
+                duration = controller.durationMs,
+                position = controller.positionMs
+            )
+        }
+    }
     LaunchedEffect(controller?.playback?.track?.id) {
         controller?.playback?.track?.let { track ->
             if (recentTracks.firstOrNull()?.id != track.id) {
