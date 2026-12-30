@@ -161,9 +161,9 @@ fun ImmersivePlayer(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(Modifier.fillMaxWidth()) {
-                    Text(formatPlaybackTime(if (scrubbing) scrubPosition.toLong() else controller.positionMs), color = Color.White, fontSize = 10.sp)
+                    Text(formatImmersiveTime(if (scrubbing) scrubPosition.toLong() else controller.positionMs), color = Color.White, fontSize = 10.sp)
                     Spacer(Modifier.weight(1f))
-                    Text(formatPlaybackTime(controller.durationMs), color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp)
+                    Text(formatImmersiveTime(controller.durationMs), color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { controller.previous() }) { Text("◀|", color = Color.White, fontSize = 20.sp) }
@@ -193,4 +193,9 @@ private fun SpectrumBars(levels: List<Float>, modifier: Modifier = Modifier) {
             )
         }
     }
+}
+
+private fun formatImmersiveTime(milliseconds: Long): String {
+    val totalSeconds = (milliseconds.coerceAtLeast(0L) / 1000L)
+    return "%d:%02d".format(totalSeconds / 60L, totalSeconds % 60L)
 }
