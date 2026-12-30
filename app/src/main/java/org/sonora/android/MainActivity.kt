@@ -199,7 +199,9 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
         }
     }
     if (showImmersivePlayer && controller != null) {
-        ImmersivePlayer(controller, playerOverlayAlpha, spectrum) { showImmersivePlayer = false }
+        ImmersivePlayer(controller, playerOverlayAlpha, spectrum, playerOverlayAlpha, { playerOverlayAlpha = it }, {
+            if (spectrum.message.value.startsWith("Espectro activo")) spectrum.stop() else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) spectrum.start() else spectrumPermission.launch(Manifest.permission.RECORD_AUDIO)
+        }, false, {}, { showImmersivePlayer = false })
     }
 }
 
