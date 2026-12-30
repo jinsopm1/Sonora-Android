@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,12 +34,18 @@ fun ImmersivePlayer(
     controller: CoreController,
     overlayAlpha: Float,
     spectrum: AudioSpectrumController,
+    overlayAlpha: Float,
+    onOverlayAlpha: (Float) -> Unit,
+    onToggleSpectrum: () -> Unit,
+    isSaved: Boolean,
+    onToggleSaved: () -> Unit,
     onClose: () -> Unit
 ) {
     val track = controller.playback?.track
     var scrubPosition by remember(track?.id) { mutableFloatStateOf(controller.positionMs.toFloat()) }
     var scrubbing by remember(track?.id) { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(true) }
+    var showSettings by remember { mutableStateOf(false) }
     val duration = controller.durationMs.coerceAtLeast(1L)
 
     LaunchedEffect(controller.positionMs, scrubbing) {
@@ -60,7 +67,7 @@ fun ImmersivePlayer(
             }
             Box(Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    listOf(Color.Black.copy(alpha = 0.50f), Color.Black.copy(alpha = overlayAlpha), Color.Black.copy(alpha = 0.97f))
+                    listOf(Color.Black.copy(alpha = 0.50f), Color.Black.copy(alpha = 1f - overlayAlpha), Color.Black.copy(alpha = 0.97f))
                 )
             ))
             Column(
@@ -73,6 +80,7 @@ fun ImmersivePlayer(
                         Text("REPRODUCIENDO DESDE SONORA", color = Color.White.copy(alpha = 0.72f), fontSize = 9.sp, letterSpacing = 1.4.sp)
                         Text(track?.album ?: "Tu música", color = Color.White, fontSize = 12.sp, maxLines = 1)
                     }
+                    IconButton(onClick = { showSettings = !showSettings }) { Text("⚙", color = Color.White, fontSize = 22.sp) }
                     IconButton(onClick = { showLyrics = !showLyrics }) {
                         Text(if (showLyrics) "♪" else "♫", color = Color.White, fontSize = 22.sp)
                     }
@@ -88,7 +96,7 @@ fun ImmersivePlayer(
                     )
                     Spacer(Modifier.height(14.dp))
                     Text(track.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                    Text(track.artists, color = Color.White.copy(alpha = 0.72f), fontSize = 14.sp, maxLines = 1)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(track.artists, color = Color.White.copy(alpha = 0.72f), fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f)); IconButton(onClick = onToggleSaved) { Text(if (isSaved) "♥" else "♡", color = if (isSaved) Color(0xFFFF6B81) else Color.White, fontSize = 28.sp) } }
                 } else {
                     Text("No hay una canción reproduciéndose", color = Color.White, fontSize = 18.sp)
                 }
@@ -97,6 +105,17 @@ fun ImmersivePlayer(
                     SpectrumBars(spectrum.levels.value, Modifier.fillMaxWidth().height(62.dp).padding(top = 8.dp))
                 } else {
                     Spacer(Modifier.height(12.dp))
+                }
+
+                if (showSettings) {
+                    Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("CONFIGURACIÓN DEL REPRODUCTOR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Visibilidad de portada · ${(overlayAlpha * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
+                        Slider(value = overlayAlpha, onValueChange = onOverlayAlpha, valueRange = 0.35f..0.95f)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Ondas sonoras", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp); Button(onClick = onToggleSpectrum) { Text(if (spectrum.message.value.startsWith("Espectro activo")) "Apagar" else "Activar") } }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Aleatorio", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp); Switch(checked = controller.playback?.shuffle == true, onCheckedChange = { controller.setShuffle(it) }) }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Repetición", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp); Button(onClick = { val next = when (controller.playback?.repeat?.name) { "OFF" -> org.sonorahq.sonora.core.Repeat.ALL; "ALL" -> org.sonorahq.sonora.core.Repeat.ONE; else -> org.sonorahq.sonora.core.Repeat.OFF }; controller.setRepeat(next) }) { Text(when (controller.playback?.repeat?.name) { "ALL" -> "Lista"; "ONE" -> "Una canción"; else -> "Normal" }) } }
+                    }
                 }
 
                 if (showLyrics) {
