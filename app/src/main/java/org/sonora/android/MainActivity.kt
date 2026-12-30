@@ -116,27 +116,9 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
     val likedPrefs = remember { context.getSharedPreferences("sonora_liked_tracks", android.content.Context.MODE_PRIVATE) }
     var likedTrackKeys by remember { mutableStateOf(likedPrefs.getStringSet("keys", emptySet())?.toSet() ?: emptySet()) }
     LaunchedEffect(likedTrackKeys) { likedPrefs.edit().putStringSet("keys", likedTrackKeys).apply() }
-    var likedTrackKeys by remember { mutableStateOf(setOf<String>()) }
     val recentTracks = remember { androidx.compose.runtime.mutableStateListOf<org.sonorahq.sonora.core.Track>() }
     LaunchedEffect(controller?.playback?.track?.id) {
-        if (recentTracks.isNotEmpty()) {
-        Card(colors = CardDefaults.cardColors(containerColor = SurfaceColor), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("ESCUCHADAS RECIENTEMENTE", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                recentTracks.take(8).forEach { recent ->
-                    Row(modifier = Modifier.fillMaxWidth().clickable { controller?.play(recent) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        AsyncImage(model = recent.cover, contentDescription = "Portada de la canción", modifier = Modifier.size(48.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(recent.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Text(recent.artists, color = Muted, fontSize = 11.sp, maxLines = 1)
-                        }
-                        Text("▶", color = Accent, fontSize = 14.sp)
-                    }
-                }
-            }
-        }
-    }
-    controller?.playback?.track?.let { track ->
+        controller?.playback?.track?.let { track ->
             if (recentTracks.firstOrNull()?.id != track.id) {
                 recentTracks.removeAll { it.id == track.id }
                 recentTracks.add(0, track)
@@ -145,72 +127,48 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
         }
     }
     val spectrum = remember { AudioSpectrumController() }
-    val spectrumPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) spectrum.start()
-    }
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        onDispose { spectrum.stop() }
-    }
-    LaunchedEffect(playerOverlayAlpha) {
-        uiPrefs.edit().putFloat("player_overlay_alpha", playerOverlayAlpha).apply()
-    }
+    val spectrumPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) spectrum.start() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { spectrum.stop() } }
+    LaunchedEffect(playerOverlayAlpha) { uiPrefs.edit().putFloat("player_overlay_alpha", playerOverlayAlpha).apply() }
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Inicio", "Buscar", "Biblioteca", "Ajustes")
     val icons = listOf(Icons.Default.Home, Icons.Default.Search, Icons.Default.LibraryMusic, Icons.Default.Settings)
-
+    val toggleSpectrum: () -> Unit = {
+        if (spectrum.message.value.startsWith("Espectro activo")) spectrum.stop()
+        else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) spectrum.start()
+        else spectrumPermission.launch(Manifest.permission.RECORD_AUDIO)
+    }
     Surface(modifier = Modifier.fillMaxSize(), color = Background) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 22.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
+            Column(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 22.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("SONORA", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
                         Text(tabs[selectedTab], color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    Box(modifier = Modifier.background(SurfaceColor, CircleShape).padding(horizontal = 13.dp, vertical = 9.dp)) {
-                        Text("ANDROID", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    }
+                    Box(modifier = Modifier.background(SurfaceColor, CircleShape).padding(horizontal = 13.dp, vertical = 9.dp)) { Text("ANDROID", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp) }
                 }
-
                 when (selectedTab) {
                     0 -> HomeScreen(controller, recentTracks) { showImmersivePlayer = true }
                     1 -> SearchScreen(controller) { showImmersivePlayer = true }
                     2 -> LibraryScreen(controller, localController, playlistController)
-                    else -> SettingsScreen(controller, playerOverlayAlpha, { playerOverlayAlpha = it }, {
-                        if (spectrum.message.value.startsWith("Espectro activo")) spectrum.stop()
-                        else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) spectrum.start()
-                        else spectrumPermission.launch(Manifest.permission.RECORD_AUDIO)
-                    }, spectrum.message.value)
+                    else -> SettingsScreen(controller, playerOverlayAlpha, { playerOverlayAlpha = it }, toggleSpectrum, spectrum.message.value)
                 }
-
-                if (controller?.youtubeSignInUrl != null) {
-                    YouTubeLoginPanel(controller)
-                }
+                if (controller?.youtubeSignInUrl != null) YouTubeLoginPanel(controller)
             }
-
             NavigationBar(containerColor = SurfaceColor) {
-                tabs.forEachIndexed { index, label ->
-                    NavigationBarItem(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        icon = { Icon(icons[index], contentDescription = label) },
-                        label = { Text(label) }
-                    )
-                }
+                tabs.forEachIndexed { index, label -> NavigationBarItem(selected = selectedTab == index, onClick = { selectedTab = index }, icon = { Icon(icons[index], contentDescription = label) }, label = { Text(label) }) }
             }
         }
     }
     if (showImmersivePlayer && controller != null) {
         val activeTrack = controller.playback?.track
         val activeKey = activeTrack?.let { it.provider + ":" + it.id }
-        ImmersivePlayer(controller, playerOverlayAlpha, spectrum, { playerOverlayAlpha = it }, {
-            if (spectrum.message.value.startsWith("Espectro activo")) spectrum.stop() else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) spectrum.start() else spectrumPermission.launch(Manifest.permission.RECORD_AUDIO)
-        }, activeKey != null && activeKey in likedTrackKeys, { if (activeKey != null) likedTrackKeys = if (activeKey in likedTrackKeys) likedTrackKeys - activeKey else likedTrackKeys + activeKey }, { showImmersivePlayer = false })
+        ImmersivePlayer(controller, playerOverlayAlpha, spectrum, { playerOverlayAlpha = it }, toggleSpectrum, activeKey != null && activeKey in likedTrackKeys, {
+            if (activeKey != null) likedTrackKeys = if (activeKey in likedTrackKeys) likedTrackKeys - activeKey else likedTrackKeys + activeKey
+        }) { showImmersivePlayer = false }
     }
 }
-
 @Composable
 private fun HomeScreen(controller: CoreController?, recentTracks: List<org.sonorahq.sonora.core.Track>, onOpenPlayer: () -> Unit) {
     Card(
