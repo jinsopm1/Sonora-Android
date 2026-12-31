@@ -9,8 +9,6 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -188,8 +186,7 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
             }
         }
     }
-    val spectrum = remember { AudioSpectrumController() }
-    val spectrumPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) spectrum.start() }
+    val spectrum = remember { AudioSpectrumController { controller?.spectrumFrame().orEmpty() } }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { spectrum.stop() } }
     LaunchedEffect(playerOverlayAlpha) { uiPrefs.edit().putFloat("player_overlay_alpha", playerOverlayAlpha).apply() }
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -197,8 +194,7 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
     val icons = listOf(Icons.Default.Home, Icons.Default.Search, Icons.Default.LibraryMusic, Icons.Default.History, Icons.Default.Settings)
     val toggleSpectrum: () -> Unit = {
         if (spectrum.message.value.startsWith("Espectro activo")) spectrum.stop()
-        else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) spectrum.start()
-        else spectrumPermission.launch(Manifest.permission.RECORD_AUDIO)
+        else spectrum.start()
     }
     Surface(modifier = Modifier.fillMaxSize(), color = Background) {
         Column(modifier = Modifier.fillMaxSize()) {
