@@ -276,7 +276,7 @@ private fun HistoryScreen(controller: CoreController?, recentTracks: List<Recent
 }
 
 @Composable
-private fun HomeScreen(controller: CoreController?, recentTracks: List<org.sonorahq.sonora.core.Track>, onOpenPlayer: () -> Unit, onOpenHistory: () -> Unit) {
+private fun HomeScreen(controller: CoreController?, recentTracks: List<RecentTrackEntry>, onOpenPlayer: () -> Unit, onOpenHistory: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = SurfaceColor),
         shape = RoundedCornerShape(22.dp),
