@@ -132,7 +132,7 @@ class MainActivity : ComponentActivity() {
 private fun SonoraApp(controller: CoreController?, localController: LocalAudioController?, playlistController: LocalPlaylistController?) {
     val context = LocalContext.current
     val uiPrefs = remember { context.getSharedPreferences("sonora_ui", android.content.Context.MODE_PRIVATE) }
-    var playerOverlayAlpha by remember { mutableFloatStateOf(uiPrefs.getFloat("player_overlay_alpha", 0.60f)) }
+    var playerOverlayAlpha by remember { mutableFloatStateOf(uiPrefs.getFloat("player_overlay_alpha", 0.85f)) }
     var showImmersivePlayer by remember { mutableStateOf(false) }
     val likedPrefs = remember { context.getSharedPreferences("sonora_liked_tracks", android.content.Context.MODE_PRIVATE) }
     var likedTrackKeys by remember { mutableStateOf(likedPrefs.getStringSet("keys", emptySet())?.toSet() ?: emptySet()) }
@@ -187,7 +187,7 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
                     0 -> HomeScreen(controller, recentTracks) { showImmersivePlayer = true }
                     1 -> SearchScreen(controller) { showImmersivePlayer = true }
                     2 -> LibraryScreen(controller, localController, playlistController)
-                    else -> SettingsScreen(controller, playerOverlayAlpha, { playerOverlayAlpha = it }, toggleSpectrum, spectrum.message.value)
+                    else -> SettingsScreen(controller, playerOverlayAlpha, { value -> playerOverlayAlpha = value.coerceIn(0.01f, 1f); uiPrefs.edit().putFloat("player_overlay_alpha", value.coerceIn(0.01f, 1f)).apply() }, toggleSpectrum, spectrum.message.value)
                 }
                 if (controller?.youtubeSignInUrl != null) YouTubeLoginPanel(controller)
             }
@@ -199,9 +199,26 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
     if (showImmersivePlayer && controller != null) {
         val activeTrack = controller.playback?.track
         val activeKey = activeTrack?.let { it.provider + ":" + it.id }
-        ImmersivePlayer(controller, playerOverlayAlpha, spectrum, { playerOverlayAlpha = it }, toggleSpectrum, activeKey != null && activeKey in likedTrackKeys, {
-            if (activeKey != null) likedTrackKeys = if (activeKey in likedTrackKeys) likedTrackKeys - activeKey else likedTrackKeys + activeKey
-        }) { showImmersivePlayer = false }
+        ImmersivePlayer(
+            controller = controller,
+            overlayAlpha = playerOverlayAlpha,
+            spectrum = spectrum,
+            onOverlayAlpha = { value ->
+                val safeValue = value.coerceIn(0.01f, 1f)
+                playerOverlayAlpha = safeValue
+                uiPrefs.edit().putFloat("player_overlay_alpha", safeValue).apply()
+            },
+            onToggleSpectrum = toggleSpectrum,
+            isSaved = activeKey != null && activeKey in likedTrackKeys,
+            onToggleSaved = {
+                if (activeKey != null) {
+                    likedTrackKeys = likedTrackKeys.toMutableSet().apply {
+                        if (contains(activeKey)) remove(activeKey) else add(activeKey)
+                    }
+                }
+            },
+            onClose = { showImmersivePlayer = false }
+        )
     }
 }
 @Composable
