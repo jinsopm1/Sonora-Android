@@ -592,16 +592,18 @@ class CoreController(context: Context) : Listener {
         }
     }
 
-    fun play(track: Track) {
+    fun play(provider: String, trackId: String) {
         worker.execute {
             val instance = engine ?: return@execute
-            runCatching { instance.play(track.provider, listOf(track.id), 0u, null) }
+            runCatching { instance.play(provider, listOf(trackId), 0u, null) }
                 .onFailure {
-                    Log.w(TAG, "No se pudo reproducir ${track.name}", it)
+                    Log.w(TAG, "No se pudo reproducir la pista guardada", it)
                     error = it.message
                 }
         }
     }
+
+    fun play(track: Track) = play(track.provider, track.id)
 
     fun refresh() {
         worker.execute { refreshAccounts() }
