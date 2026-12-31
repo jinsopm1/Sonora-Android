@@ -92,6 +92,14 @@ private val SonoraColorScheme = darkColorScheme(
     onBackground = Color(0xFFF3EBDD)
 )
 
+private data class RecentTrackEntry(
+    val provider: String,
+    val id: String,
+    val name: String,
+    val artists: String,
+    val cover: String?
+)
+
 class MainActivity : ComponentActivity() {
     private var controller: CoreController? = null
     private var localController: LocalAudioController? = null
@@ -138,7 +146,18 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
     val likedPrefs = remember { context.getSharedPreferences("sonora_liked_tracks", android.content.Context.MODE_PRIVATE) }
     var likedTrackKeys by remember { mutableStateOf(likedPrefs.getStringSet("keys", emptySet())?.toSet() ?: emptySet()) }
     LaunchedEffect(likedTrackKeys) { likedPrefs.edit().putStringSet("keys", likedTrackKeys).apply() }
-    val recentTracks = remember { androidx.compose.runtime.mutableStateListOf<org.sonorahq.sonora.core.Track>() }
+    val historyPrefs = remember { context.getSharedPreferences("sonora_history", android.content.Context.MODE_PRIVATE) }
+    val recentTracks = remember {
+        androidx.compose.runtime.mutableStateListOf<RecentTrackEntry>().apply {
+            val stored = runCatching { org.json.JSONArray(historyPrefs.getString("tracks", "[]")) }.getOrNull()
+            if (stored != null) for (index in 0 until stored.length()) {
+                val item = stored.optJSONObject(index) ?: continue
+                val provider = item.optString("provider")
+                val id = item.optString("id")
+                if (provider.isNotBlank() && id.isNotBlank()) add(RecentTrackEntry(provider, id, item.optString("name"), item.optString("artists"), item.optString("cover").takeUnless { it == "null" || it.isBlank() }))
+            }
+        }
+    }
     LaunchedEffect(controller?.playback?.track?.id, controller?.playback?.status, controller?.durationMs, controller?.coverUrl) {
         val track = controller?.playback?.track
         if (track != null) {
@@ -155,10 +174,17 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
     }
     LaunchedEffect(controller?.playback?.track?.id) {
         controller?.playback?.track?.let { track ->
-            if (recentTracks.firstOrNull()?.id != track.id) {
-                recentTracks.removeAll { it.id == track.id }
-                recentTracks.add(0, track)
+            val entry = RecentTrackEntry(track.provider, track.id, track.name, track.artists, track.cover)
+            if (recentTracks.firstOrNull()?.let { it.provider == entry.provider && it.id == entry.id } != true) {
+                recentTracks.removeAll { it.provider == entry.provider && it.id == entry.id }
+                recentTracks.add(0, entry)
                 while (recentTracks.size > 500) recentTracks.removeAt(recentTracks.lastIndex)
+                val json = org.json.JSONArray().apply {
+                    recentTracks.forEach { item ->
+                        put(org.json.JSONObject().put("provider", item.provider).put("id", item.id).put("name", item.name).put("artists", item.artists).put("cover", item.cover))
+                    }
+                }
+                historyPrefs.edit().putString("tracks", json.toString()).apply()
             }
         }
     }
@@ -224,7 +250,7 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
     }
 }
 @Composable
-private fun HistoryScreen(controller: CoreController?, recentTracks: List<org.sonorahq.sonora.core.Track>, onOpenPlayer: () -> Unit) {
+private fun HistoryScreen(controller: CoreController?, recentTracks: List<RecentTrackEntry>, onOpenPlayer: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Tu historial de reproducción", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Text("${recentTracks.size} canciones recientes", color = Muted, fontSize = 12.sp)
@@ -233,7 +259,7 @@ private fun HistoryScreen(controller: CoreController?, recentTracks: List<org.so
         } else {
             recentTracks.forEach { track ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable { controller?.play(track); onOpenPlayer() }.padding(vertical = 5.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { controller?.play(track.provider, track.id); onOpenPlayer() }.padding(vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -275,7 +301,7 @@ private fun HomeScreen(controller: CoreController?, recentTracks: List<org.sonor
                     Text("Ver todo →", color = Muted, fontSize = 11.sp, modifier = Modifier.clickable { onOpenHistory() })
                 }
                 recentTracks.take(6).forEach { recent ->
-                    Row(modifier = Modifier.fillMaxWidth().clickable { controller?.play(recent); onOpenPlayer() }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth().clickable { controller?.play(recent.provider, recent.id); onOpenPlayer() }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         AsyncImage(model = recent.cover, contentDescription = "Portada", modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)))
                         Column(Modifier.weight(1f)) { Text(recent.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1); Text(recent.artists, color = Muted, fontSize = 11.sp, maxLines = 1) }
                         Text("▶", color = Accent, fontSize = 14.sp)
