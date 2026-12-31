@@ -34,6 +34,7 @@ import org.sonorahq.sonora.core.SignInRequest
 import org.sonorahq.sonora.core.Track
 import org.sonorahq.sonora.core.SessionNotice
 import org.sonorahq.sonora.core.Sonora
+import org.sonorahq.sonora.core.SpectrumFeed
 import org.sonorahq.sonora.core.Together
 import java.io.File
 import java.util.concurrent.Executors
@@ -94,6 +95,7 @@ class CoreController(context: Context) : Listener {
 
     @Volatile
     private var engine: Sonora? = null
+    @Volatile private var spectrumFeed: SpectrumFeed? = null
 
     init {
         worker.execute { start() }
@@ -570,6 +572,27 @@ class CoreController(context: Context) : Listener {
             runCatching { engine?.setShuffle(enabled) }
                 .onFailure { error = it.message ?: "No se pudo cambiar el modo aleatorio." }
         }
+    }
+
+    /** Returns the stereo spectrum already calculated by the official playback engine. */
+    fun spectrumFrame(): List<Float> {
+        val instance = engine ?: return emptyList()
+        val feed = spectrumFeed ?: synchronized(this) {
+            spectrumFeed ?: runCatching { instance.spectrumFeed() }
+                .getOrNull()
+                ?.also { spectrumFeed = it }
+        } ?: return emptyList()
+        return runCatching {
+            val frame = feed.frame()
+            val left = frame.left
+            val right = frame.right
+            val count = maxOf(left.size, right.size)
+            if (count == 0) emptyList()
+            else List(count) { index ->
+                maxOf(left.getOrElse(index) { 0f }, right.getOrElse(index) { 0f })
+                    .coerceIn(0f, 1f)
+            }
+        }.getOrDefault(emptyList())
     }
 
     fun togglePlay() {
