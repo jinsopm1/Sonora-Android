@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
             pause = { controller?.togglePlay() },
             next = { controller?.next() },
             previous = { controller?.previous() },
-            stop = { controller?.togglePlay() }
+            stop = { if (controller?.playback?.status?.name == "PLAYING") controller?.togglePlay() }
         )
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4108)
