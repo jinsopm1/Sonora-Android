@@ -66,7 +66,7 @@ fun ImmersivePlayer(
             }
             Box(Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    listOf(Color.Black.copy(alpha = (1f - overlayAlpha) * 0.28f), Color.Black.copy(alpha = (1f - overlayAlpha) * 0.48f), Color.Black.copy(alpha = (1f - overlayAlpha) * 0.68f))
+                    listOf(Color.Black.copy(alpha = (1f - overlayAlpha) * 0.12f), Color.Black.copy(alpha = (1f - overlayAlpha) * 0.22f), Color.Black.copy(alpha = (1f - overlayAlpha) * 0.34f))
                 )
             ))
             Column(
@@ -109,9 +109,9 @@ fun ImmersivePlayer(
                 if (showSettings) {
                     Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.72f), RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("CONFIGURACIÓN DEL REPRODUCTOR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Text("Transparencia del fondo · ${(overlayAlpha * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
+                        Text("Transparencia de la capa oscura · ${(overlayAlpha * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
                         Slider(value = overlayAlpha.coerceIn(0.01f, 1f), onValueChange = { onOverlayAlpha(it.coerceIn(0.01f, 1f)) }, valueRange = 0.01f..1f, steps = 98)
-                        Text("1 % · Fondo oscuro                         100 % · Fondo visible", color = Color.White.copy(alpha = 0.68f), fontSize = 10.sp)
+                        Text("1 % · Imagen más oscura                 100 % · Imagen más clara", color = Color.White.copy(alpha = 0.68f), fontSize = 10.sp)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Ondas sonoras", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp); Button(onClick = onToggleSpectrum) { Text(if (spectrum.message.value.startsWith("Espectro activo")) "Apagar" else "Activar") } }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Aleatorio", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp); Switch(checked = controller.playback?.shuffle == true, onCheckedChange = { controller.setShuffle(it) }) }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Repetición", color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp); Button(onClick = { val next = when (controller.playback?.repeat?.name) { "OFF" -> org.sonorahq.sonora.core.Repeat.ALL; "ALL" -> org.sonorahq.sonora.core.Repeat.ONE; else -> org.sonorahq.sonora.core.Repeat.OFF }; controller.setRepeat(next) }) { Text(when (controller.playback?.repeat?.name) { "ALL" -> "Lista"; "ONE" -> "Una canción"; else -> "Normal" }) } }
@@ -183,6 +183,27 @@ fun ImmersivePlayer(
                     Text(formatImmersiveTime(if (scrubbing) scrubPosition.toLong() else controller.positionMs), color = Color.White, fontSize = 10.sp)
                     Spacer(Modifier.weight(1f))
                     Text(formatImmersiveTime(controller.durationMs), color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    val shuffleEnabled = controller.playback?.shuffle == true
+                    IconButton(onClick = { controller.setShuffle(!shuffleEnabled) }) {
+                        Text("🔀", color = if (shuffleEnabled) Color(0xFFD9A323) else Color.White.copy(alpha = 0.65f), fontSize = 21.sp)
+                    }
+                    val repeatMode = controller.playback?.repeat?.name ?: "OFF"
+                    IconButton(onClick = {
+                        val next = when (repeatMode) {
+                            "OFF" -> org.sonorahq.sonora.core.Repeat.ALL
+                            "ALL" -> org.sonorahq.sonora.core.Repeat.ONE
+                            else -> org.sonorahq.sonora.core.Repeat.OFF
+                        }
+                        controller.setRepeat(next)
+                    }) {
+                        Text(
+                            when (repeatMode) { "ALL" -> "🔁"; "ONE" -> "🔂"; else -> "↻" },
+                            color = if (repeatMode == "OFF") Color.White.copy(alpha = 0.65f) else Color(0xFFD9A323),
+                            fontSize = 22.sp
+                        )
+                    }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { controller.previous() }) { Text("◀|", color = Color.White, fontSize = 20.sp) }
