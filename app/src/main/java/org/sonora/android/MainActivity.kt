@@ -33,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -157,7 +158,7 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
             if (recentTracks.firstOrNull()?.id != track.id) {
                 recentTracks.removeAll { it.id == track.id }
                 recentTracks.add(0, track)
-                while (recentTracks.size > 12) recentTracks.removeAt(recentTracks.lastIndex)
+                while (recentTracks.size > 500) recentTracks.removeAt(recentTracks.lastIndex)
             }
         }
     }
@@ -166,8 +167,8 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { spectrum.stop() } }
     LaunchedEffect(playerOverlayAlpha) { uiPrefs.edit().putFloat("player_overlay_alpha", playerOverlayAlpha).apply() }
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Inicio", "Buscar", "Biblioteca", "Ajustes")
-    val icons = listOf(Icons.Default.Home, Icons.Default.Search, Icons.Default.LibraryMusic, Icons.Default.Settings)
+    val tabs = listOf("Inicio", "Buscar", "Biblioteca", "Historial", "Ajustes")
+    val icons = listOf(Icons.Default.Home, Icons.Default.Search, Icons.Default.LibraryMusic, Icons.Default.History, Icons.Default.Settings)
     val toggleSpectrum: () -> Unit = {
         if (spectrum.message.value.startsWith("Espectro activo")) spectrum.stop()
         else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) spectrum.start()
@@ -187,6 +188,7 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
                     0 -> HomeScreen(controller, recentTracks) { showImmersivePlayer = true }
                     1 -> SearchScreen(controller) { showImmersivePlayer = true }
                     2 -> LibraryScreen(controller, localController, playlistController)
+                    3 -> HistoryScreen(controller, recentTracks) { showImmersivePlayer = true }
                     else -> SettingsScreen(controller, playerOverlayAlpha, { value -> playerOverlayAlpha = value.coerceIn(0.01f, 1f); uiPrefs.edit().putFloat("player_overlay_alpha", value.coerceIn(0.01f, 1f)).apply() }, toggleSpectrum, spectrum.message.value)
                 }
                 if (controller?.youtubeSignInUrl != null) YouTubeLoginPanel(controller)
@@ -221,6 +223,32 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
         )
     }
 }
+@Composable
+private fun HistoryScreen(controller: CoreController?, recentTracks: List<org.sonorahq.sonora.core.Track>, onOpenPlayer: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Tu historial de reproducción", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text("${recentTracks.size} canciones recientes", color = Muted, fontSize = 12.sp)
+        if (recentTracks.isEmpty()) {
+            Text("Las canciones que reproduzcas aparecerán aquí.", color = Muted, fontSize = 13.sp)
+        } else {
+            recentTracks.forEach { track ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { controller?.play(track); onOpenPlayer() }.padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    AsyncImage(model = track.cover, contentDescription = "Portada", modifier = Modifier.size(52.dp).clip(RoundedCornerShape(9.dp)))
+                    Column(Modifier.weight(1f)) {
+                        Text(track.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(track.artists, color = Muted, fontSize = 11.sp, maxLines = 1)
+                    }
+                    Text("▶", color = Accent, fontSize = 14.sp)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun HomeScreen(controller: CoreController?, recentTracks: List<org.sonorahq.sonora.core.Track>, onOpenPlayer: () -> Unit) {
     Card(
