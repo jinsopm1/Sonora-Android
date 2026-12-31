@@ -185,7 +185,7 @@ private fun SonoraApp(controller: CoreController?, localController: LocalAudioCo
                     Box(modifier = Modifier.background(SurfaceColor, CircleShape).padding(horizontal = 13.dp, vertical = 9.dp)) { Text("ANDROID", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp) }
                 }
                 when (selectedTab) {
-                    0 -> HomeScreen(controller, recentTracks) { showImmersivePlayer = true }
+                    0 -> HomeScreen(controller, recentTracks, { showImmersivePlayer = true }) { selectedTab = 3 }
                     1 -> SearchScreen(controller) { showImmersivePlayer = true }
                     2 -> LibraryScreen(controller, localController, playlistController)
                     3 -> HistoryScreen(controller, recentTracks) { showImmersivePlayer = true }
@@ -250,7 +250,7 @@ private fun HistoryScreen(controller: CoreController?, recentTracks: List<org.so
 }
 
 @Composable
-private fun HomeScreen(controller: CoreController?, recentTracks: List<org.sonorahq.sonora.core.Track>, onOpenPlayer: () -> Unit) {
+private fun HomeScreen(controller: CoreController?, recentTracks: List<org.sonorahq.sonora.core.Track>, onOpenPlayer: () -> Unit, onOpenHistory: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = SurfaceColor),
         shape = RoundedCornerShape(22.dp),
@@ -270,7 +270,10 @@ private fun HomeScreen(controller: CoreController?, recentTracks: List<org.sonor
     if (recentTracks.isNotEmpty()) {
         Card(colors = CardDefaults.cardColors(containerColor = SurfaceColor), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("ESCUCHADAS RECIENTEMENTE", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("ESCUCHADAS RECIENTEMENTE", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.weight(1f))
+                    Text("Ver todo →", color = Muted, fontSize = 11.sp, modifier = Modifier.clickable { onOpenHistory() })
+                }
                 recentTracks.take(6).forEach { recent ->
                     Row(modifier = Modifier.fillMaxWidth().clickable { controller?.play(recent); onOpenPlayer() }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         AsyncImage(model = recent.cover, contentDescription = "Portada", modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)))
