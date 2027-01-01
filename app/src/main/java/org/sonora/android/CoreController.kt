@@ -55,6 +55,10 @@ class CoreController(context: Context) : Listener {
     val previousStartupStage: String? = runCatching {
         File(app.filesDir, "sonora-startup-stage.txt").takeIf { it.isFile }?.readText()?.trim()
     }.getOrNull()?.takeIf { it.isNotBlank() }
+    /** Last uncaught Kotlin/Java crash, saved by MainActivity before Android closes the process. */
+    val previousCrashReport: String? = runCatching {
+        File(app.filesDir, "sonora-crash-report.txt").takeIf { it.isFile }?.readText()?.trim()?.take(6000)
+    }.getOrNull()?.takeIf { it.isNotBlank() }
     var playback by mutableStateOf<Playback?>(null)
         private set
     var positionMs by mutableStateOf(0L)
