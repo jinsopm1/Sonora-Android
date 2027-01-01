@@ -51,6 +51,10 @@ class CoreController(context: Context) : Listener {
         private set
     var error by mutableStateOf<String?>(null)
         private set
+    /** Last startup stage from a previous process, retained when a native crash kills the app. */
+    val previousStartupStage: String? = runCatching {
+        File(app.filesDir, "sonora-startup-stage.txt").takeIf { it.isFile }?.readText()?.trim()
+    }.getOrNull()?.takeIf { it.isNotBlank() }
     var playback by mutableStateOf<Playback?>(null)
         private set
     var positionMs by mutableStateOf(0L)
@@ -101,15 +105,25 @@ class CoreController(context: Context) : Listener {
         worker.execute { start() }
     }
 
+    private fun writeStartupStage(stage: String) {
+        runCatching {
+            File(app.filesDir, "sonora-startup-stage.txt").writeText(stage)
+        }.onFailure { Log.w(TAG, "No se pudo guardar la etapa de inicio", it) }
+    }
+
     private fun start() {
         try {
+            writeStartupStage("Antes de cargar libsonora_core.so")
             System.loadLibrary("sonora_core")
+            writeStartupStage("Biblioteca nativa cargada; antes de NativeHost.attach")
             NativeHost.attach(app, app.filesDir.absolutePath, app.cacheDir.absolutePath)
+            writeStartupStage("JNI conectado; antes de Sonora.start")
             val instance = Sonora.start(
                 File(app.cacheDir, "sonora.log").absolutePath,
                 app.filesDir.absolutePath,
                 this
             )
+            writeStartupStage("Sonora.start terminó; consultando servicios")
             engine = instance
             val available = instance.services()
             val kept = instance.accounts()
@@ -120,6 +134,7 @@ class CoreController(context: Context) : Listener {
             accounts.clear()
             accounts.addAll(kept)
             status = "Motor conectado · ${available.size} servicios disponibles"
+            runCatching { File(app.filesDir, "sonora-startup-stage.txt").delete() }
             kept.forEach { account ->
                 runCatching { runBlocking { instance.restore(account.slug) } }
                     .onFailure { Log.w(TAG, "No se pudo restaurar ${account.slug}", it) }
@@ -128,6 +143,7 @@ class CoreController(context: Context) : Listener {
         } catch (failure: Throwable) {
             Log.e(TAG, "No se pudo iniciar Sonora Core", failure)
             error = failure.message ?: failure.javaClass.simpleName
+            writeStartupStage("Excepción Kotlin en el arranque: ${failure.javaClass.name}: ${failure.message}")
             status = "No se pudo iniciar el motor"
         }
     }
