@@ -155,20 +155,29 @@ class MainActivity : ComponentActivity() {
 private fun SonoraApp(controller: CoreController?, localController: LocalAudioController?, playlistController: LocalPlaylistController?) {
     val context = LocalContext.current
     val uiPrefs = remember { context.getSharedPreferences("sonora_ui", android.content.Context.MODE_PRIVATE) }
-    var playerOverlayAlpha by remember { mutableFloatStateOf(uiPrefs.getFloat("player_overlay_alpha", 0.85f)) }
+    var playerOverlayAlpha by remember { mutableFloatStateOf(runCatching { uiPrefs.getFloat("player_overlay_alpha", 0.85f) }.getOrDefault(0.85f).coerceIn(0.01f, 1f)) }
     var showImmersivePlayer by remember { mutableStateOf(false) }
     val likedPrefs = remember { context.getSharedPreferences("sonora_liked_tracks", android.content.Context.MODE_PRIVATE) }
-    var likedTrackKeys by remember { mutableStateOf(likedPrefs.getStringSet("keys", emptySet())?.toSet() ?: emptySet()) }
+    var likedTrackKeys by remember { mutableStateOf(runCatching { likedPrefs.getStringSet("keys", emptySet())?.toSet() ?: emptySet() }.getOrDefault(emptySet())) }
     LaunchedEffect(likedTrackKeys) { likedPrefs.edit().putStringSet("keys", likedTrackKeys).apply() }
     val historyPrefs = remember { context.getSharedPreferences("sonora_history", android.content.Context.MODE_PRIVATE) }
     val recentTracks = remember {
         androidx.compose.runtime.mutableStateListOf<RecentTrackEntry>().apply {
-            val stored = runCatching { org.json.JSONArray(historyPrefs.getString("tracks", "[]")) }.getOrNull()
-            if (stored != null) for (index in 0 until stored.length()) {
-                val item = stored.optJSONObject(index) ?: continue
-                val provider = item.optString("provider")
-                val id = item.optString("id")
-                if (provider.isNotBlank() && id.isNotBlank()) add(RecentTrackEntry(provider, id, item.optString("name"), item.optString("artists"), item.optString("cover").takeUnless { it == "null" || it.isBlank() }))
+            // Local history is non-critical: corrupt or oversized preferences must not block startup.
+            runCatching {
+                val raw = historyPrefs.getString("tracks", "[]") ?: "[]"
+                val stored = org.json.JSONArray(raw)
+                val first = (stored.length() - 500).coerceAtLeast(0)
+                for (index in first until stored.length()) {
+                    runCatching {
+                        val item = stored.optJSONObject(index) ?: return@runCatching
+                        val provider = item.optString("provider")
+                        val id = item.optString("id")
+                        if (provider.isNotBlank() && id.isNotBlank()) {
+                            add(RecentTrackEntry(provider, id, item.optString("name"), item.optString("artists"), item.optString("cover").takeUnless { it == "null" || it.isBlank() }))
+                        }
+                    }
+                }
             }
         }
     }
