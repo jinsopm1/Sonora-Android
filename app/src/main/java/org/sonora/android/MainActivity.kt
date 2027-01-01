@@ -101,12 +101,26 @@ private data class RecentTrackEntry(
 )
 
 class MainActivity : ComponentActivity() {
+    private fun installPersistentCrashRecorder() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, failure ->
+            runCatching {
+                val report = buildString {
+                    append("Hilo: ").append(thread.name).append('\n')
+                    append(android.util.Log.getStackTraceString(failure))
+                }
+                java.io.File(filesDir, "sonora-crash-report.txt").writeText(report)
+            }
+            previous?.uncaughtException(thread, failure)
+        }
+    }
     private var controller: CoreController? = null
     private var localController: LocalAudioController? = null
     private var playlistController: LocalPlaylistController? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installPersistentCrashRecorder()
         controller = CoreController(applicationContext)
         SonoraMediaService.callbacks = SonoraMediaService.Controls(
             play = { controller?.togglePlay() },
@@ -285,6 +299,9 @@ private fun HomeScreen(controller: CoreController?, recentTracks: List<RecentTra
             Text(controller?.status ?: "Preparando el motor…", color = Accent, fontSize = 13.sp)
             controller?.previousStartupStage?.let {
                 Text("Diagnóstico del inicio anterior: $it", color = Color(0xFFFFB4AB), fontSize = 12.sp, lineHeight = 17.sp)
+            }
+            controller?.previousCrashReport?.let {
+                Text("Detalle del cierre anterior (copiar para soporte):\n$it", color = Color(0xFFFFB4AB), fontSize = 10.sp, lineHeight = 14.sp)
             }
             controller?.error?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 12.sp) }
             Text(
