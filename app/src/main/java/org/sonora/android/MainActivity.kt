@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -566,7 +567,7 @@ private fun HomeScreen(controller: CoreController?, recentTracks: List<RecentTra
     if (controller == null || controller.services.isEmpty()) {
         Text("Cargando catálogo de servicios…", color = Muted, fontSize = 13.sp)
     } else {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(controller.services, key = { it.slug }) { service ->
                 Column(
                     modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(14.dp)).padding(14.dp),
@@ -669,7 +670,7 @@ private fun SearchScreen(controller: CoreController?, onOpenPlayer: () -> Unit) 
         OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Canción, artista o álbum") })
         Button(onClick = { controller?.search(query) }, modifier = Modifier.fillMaxWidth()) { Text("Buscar música") }
         Text(controller?.searchMessage ?: "El motor se está iniciando…", color = Muted, fontSize = 12.sp)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(controller?.searchResults ?: emptyList(), key = { "${it.provider}:${it.id}" }) { track ->
                 Row(
                     modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(14.dp))
@@ -741,7 +742,7 @@ private fun LibraryScreen(controller: CoreController?, localController: LocalAud
         }
     }
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("MÚSICA DEL TELÉFONO", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -904,7 +905,7 @@ private fun LibraryScreen(controller: CoreController?, localController: LocalAud
 
 @Composable
 private fun SettingsScreen(controller: CoreController?, overlayAlpha: Float, onOverlayAlpha: (Float) -> Unit, onEnableSpectrum: () -> Unit, spectrumStatus: String) {
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Card(colors = CardDefaults.cardColors(containerColor = SurfaceColor), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("APARIENCIA DEL REPRODUCTOR", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
