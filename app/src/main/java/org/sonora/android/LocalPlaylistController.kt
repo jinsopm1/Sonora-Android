@@ -21,28 +21,33 @@ class LocalPlaylistController(context: Context) {
     init { load() }
 
     private fun load() {
-        val raw = prefs.getString("items", "[]") ?: "[]"
-        runCatching {
+        // Preferences are optional local data. A bad type or malformed JSON must
+        // never prevent MainActivity from opening.
+        val raw = runCatching { prefs.getString("items", "[]") ?: "[]" }.getOrDefault("[]")
+        val loaded = runCatching {
             val array = JSONArray(raw)
-            val loaded = mutableListOf<LocalPlaylist>()
-            for (i in 0 until array.length()) {
-                val item = array.getJSONObject(i)
-                val tracks = mutableListOf<LocalAudioTrack>()
-                val ids = item.optJSONArray("tracks") ?: JSONArray()
-                for (j in 0 until ids.length()) {
-                    val id = ids.optLong(j, -1L)
-                    if (id >= 0) {
-                        val uri = android.content.ContentUris.withAppendedId(
-                            android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id
-                        )
-                        tracks += LocalAudioTrack(id, uri, "", "", "", 0L)
+            buildList {
+                for (i in 0 until array.length()) {
+                    runCatching {
+                        val item = array.optJSONObject(i) ?: return@runCatching
+                        val tracks = mutableListOf<LocalAudioTrack>()
+                        val ids = item.optJSONArray("tracks") ?: JSONArray()
+                        for (j in 0 until ids.length()) {
+                            val id = ids.optLong(j, -1L)
+                            if (id >= 0) {
+                                val uri = android.content.ContentUris.withAppendedId(
+                                    android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id
+                                )
+                                tracks += LocalAudioTrack(id, uri, "", "", "", 0L)
+                            }
+                        }
+                        add(LocalPlaylist(item.optString("id"), item.optString("name"), tracks))
                     }
                 }
-                loaded += LocalPlaylist(item.optString("id"), item.optString("name"), tracks)
             }
-            playlists.clear()
-            playlists.addAll(loaded)
-        }
+        }.getOrDefault(emptyList())
+        playlists.clear()
+        playlists.addAll(loaded)
     }
 
     private fun persist() {
