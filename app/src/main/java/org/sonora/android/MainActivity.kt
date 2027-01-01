@@ -279,18 +279,26 @@ private fun HistoryScreen(controller: CoreController?, recentTracks: List<Recent
         if (recentTracks.isEmpty()) {
             Text("Las canciones que reproduzcas aparecerán aquí.", color = Muted, fontSize = 13.sp)
         } else {
-            recentTracks.forEach { track ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable { controller?.play(track.provider, track.id); onOpenPlayer() }.padding(vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    AsyncImage(model = track.cover, contentDescription = "Portada", modifier = Modifier.size(52.dp).clip(RoundedCornerShape(9.dp)))
-                    Column(Modifier.weight(1f)) {
-                        Text(track.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text(track.artists, color = Muted, fontSize = 11.sp, maxLines = 1)
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(recentTracks, key = { "${it.provider}:${it.id}" }) { track ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            controller?.play(track.provider, track.id)
+                            onOpenPlayer()
+                        }.padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AsyncImage(model = track.cover, contentDescription = "Portada", modifier = Modifier.size(52.dp).clip(RoundedCornerShape(9.dp)))
+                        Column(Modifier.weight(1f)) {
+                            Text(track.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(track.artists, color = Muted, fontSize = 11.sp, maxLines = 1)
+                        }
+                        Text("▶", color = Accent, fontSize = 14.sp)
                     }
-                    Text("▶", color = Accent, fontSize = 14.sp)
                 }
             }
         }
