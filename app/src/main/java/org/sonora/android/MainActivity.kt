@@ -283,6 +283,9 @@ private fun HomeScreen(controller: CoreController?, recentTracks: List<RecentTra
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Tu música, en un solo lugar", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Text(controller?.status ?: "Preparando el motor…", color = Accent, fontSize = 13.sp)
+            controller?.previousStartupStage?.let {
+                Text("Diagnóstico del inicio anterior: $it", color = Color(0xFFFFB4AB), fontSize = 12.sp, lineHeight = 17.sp)
+            }
             controller?.error?.let { Text(it, color = Color(0xFFFFB4AB), fontSize = 12.sp) }
             Text(
                 "Conecte sus servicios o escuche como invitado. Las cuentas se guardan de forma privada en este teléfono.",
