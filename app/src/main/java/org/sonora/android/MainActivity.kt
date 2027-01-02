@@ -673,13 +673,16 @@ private fun YouTubeLoginPanel(controller: CoreController) {
 @Composable
 private fun SearchScreen(controller: CoreController?, onOpenPlayer: () -> Unit) {
     var query by remember { androidx.compose.runtime.mutableStateOf("") }
+    // Render an immutable snapshot: search callbacks can clear and refill the
+    // SnapshotStateList while LazyColumn is still requesting visible items.
+    val visibleResults = controller?.searchResults?.toList().orEmpty()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("BUSCAR EN TUS SERVICIOS", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
         OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Canción, artista o álbum") })
         Button(onClick = { controller?.search(query) }, modifier = Modifier.fillMaxWidth()) { Text("Buscar música") }
         Text(controller?.searchMessage ?: "El motor se está iniciando…", color = Muted, fontSize = 12.sp)
         LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(controller?.searchResults ?: emptyList(), key = { "${it.provider}:${it.id}" }) { track ->
+            items(visibleResults, key = { "${it.provider}:${it.id}" }) { track ->
                 Row(
                     modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(14.dp))
                         .clickable(enabled = track.playable) { controller?.play(track); onOpenPlayer() }
